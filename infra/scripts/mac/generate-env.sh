@@ -45,6 +45,13 @@ JWT_REFRESH_SECRET=$(hex 32)
 ENCRYPTION_KEY=$(hex 32)
 INTERNAL_API_KEY=$(hex 24)
 BULL_BOARD_TOKEN=$(hex 24)
+# Separate keys for tenant secrets and tenant payment credentials (both fall
+# back to ENCRYPTION_KEY when empty; separate from day one avoids a rotation).
+TENANT_SECRET_KEY=$(hex 32)
+TENANT_SECRET_KEY_ID=primary
+TENANT_PAYMENT_CREDENTIAL_KEY=$(hex 32)
+TENANT_PAYMENT_CREDENTIAL_KEY_ID=primary
+EMAIL_INBOUND_WEBHOOK_SECRET=$(hex 32)
 
 # ---- Public URLs ----
 PUBLIC_API_BASE=${API_BASE}
@@ -120,7 +127,7 @@ STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
 OWNER_COUPON_PIN=
 
-# ---- Push notifications (npx web-push generate-vapid-keys) ----
+# ---- Push notifications (filled by infra/scripts/mac/fill-internal-secrets.sh) ----
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
 EOF

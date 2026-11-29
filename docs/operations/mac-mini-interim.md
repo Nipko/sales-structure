@@ -50,6 +50,25 @@ infra/scripts/mac/create-admin.sh <correo>   # pide la contraseña sin mostrarla
 
 `prisma/seed-admin.ts` no corre dentro de la imagen (ts-node falla con `ERR_UNKNOWN_FILE_EXTENSION`); el script hace lo mismo en JavaScript.
 
+## Secretos
+
+`generate-env.sh` genera los internos; `fill-internal-secrets.sh` agrega a un `.env` existente los que le falten (claves de tenant, secreto del correo entrante, VAPID) sin tocar los que ya tienen valor. Los externos los llena el dueño a mano:
+
+| Prioridad | Variables | Para qué | Dónde se obtiene |
+|---|---|---|---|
+| Obligatoria | `OPENAI_API_KEY` (o al menos otra de LLM) | El agente responde; OpenAI también da los embeddings | platform.openai.com → API keys. Otras: console.anthropic.com, aistudio.google.com, platform.deepseek.com, console.x.ai |
+| Alta | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (`SMTP_PORT=587`) | Verificación de correo, recuperar contraseña, avisos | Proveedor transaccional (Resend, Brevo, SES) o Google Workspace con contraseña de aplicación |
+| Alta para canales | `META_APP_ID`, `META_APP_SECRET`, `META_CONFIG_ID`, `META_BUSINESS_ID`, `SYSTEM_USER_ID`, `META_SOLUTION_ID` | WhatsApp Embedded Signup y webhooks | developers.facebook.com → la app (Configuración básica); `CONFIG_ID` en Facebook Login for Business → Configuraciones; usuario del sistema en business.facebook.com → Usuarios del sistema |
+| Media | `MESSENGER_FB_LOGIN_CONFIG_ID`, `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | Conectar Messenger e Instagram | Misma app de Meta: configuración de login de Messenger y producto Instagram API |
+| Media | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | Entrar con Google y Google Calendar | console.cloud.google.com → Credenciales → ID de cliente OAuth (web) con las URI de redirección del `.env` |
+| Baja | `MS_AUTH_CLIENT_ID/SECRET`, `MS_CLIENT_ID/SECRET` | Entrar con Microsoft y Outlook Calendar | portal.azure.com → Registros de aplicaciones |
+| Baja | `SENTRY_DSN` | Errores | sentry.io → proyecto → Client Keys |
+| Baja | `TELEGRAM_ALERT_BOT_TOKEN`, `TELEGRAM_ALERT_CHAT_ID` | Alertas del Ops Center | @BotFather en Telegram; el chat id con `getUpdates` del bot |
+| Baja | `OWNER_COUPON_PIN` | Cupones de alto impacto (4+ caracteres) | Lo elige el dueño |
+| Vacía a propósito | `WOMPI_*`, `STRIPE_*` | Cobro de suscripciones | No se cobra desde este ambiente |
+
+No se usan aquí: `FACTUS_*` (facturación electrónica), `OFFSITE_*` (respaldo; se configura con `infra/backup/`), `HUBSPOT_*`, `PIPEDRIVE_*`, y los de despliegue (`SERVER_*`, `CLOUDFLARE_TUNNEL_TOKEN`, `GRAFANA_PASSWORD`). Después de editar el `.env`: `dc.sh up -d api worker whatsapp`.
+
 ## Túnel
 
 Es el mismo túnel `parallext` que usaba el VPS. Es **remotely managed**: las rutas (hostname → servicio) se editan en el panel de Cloudflare (Zero Trust → Networks → Tunnels → parallext → Public hostnames) y el panel prevalece sobre el `ingress` local. Como las rutas apuntan a nombres de servicio de compose (`api:3000`, `dashboard:3001`, `whatsapp:3002`, `landing:80`), sirven igual en el Mac sin cambios.

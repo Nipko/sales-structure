@@ -2108,6 +2108,10 @@
         "label": "AI config",
         "description": "Default model, tier, and behavior"
       },
+      "aiCatalog": {
+        "label": "Model catalogue",
+        "description": "Models, prices, fallback order and roles, without a deploy"
+      },
       "channelConfig": {
         "label": "Channel config",
         "description": "Credentials and phone numbers"
@@ -16295,6 +16299,182 @@
       "topErrorLine": "{calls} calls · {tenants} tenants",
       "noErrors": "No errors in the period.",
       "noData": "No calls in the period."
+    }
+  },
+  "aiCatalog": {
+    "title": "AI model catalogue",
+    "subtitle": "Which models exist, what they cost, in what order they answer and which one fills each role. Changes are prepared in a draft, validated with a real call and, once published, take effect in seconds without a deploy.",
+    "loading": "Loading catalogue…",
+    "tabs": {
+      "models": "Models and prices",
+      "routing": "Chains and roles",
+      "history": "History",
+      "measurements": "Measurements"
+    },
+    "status": {
+      "active": "Active version: {version}",
+      "draft": "Draft {version}",
+      "unsaved": "unsaved changes",
+      "sameAsSeed": "Same as the base configuration in code.",
+      "differsFromSeed": "Differs from the base configuration in code."
+    },
+    "actions": {
+      "createDraft": "Create draft",
+      "save": "Save draft",
+      "validate": "Validate",
+      "publish": "Publish",
+      "restore": "Return to this version",
+      "confirm": "Confirm",
+      "dismiss": "Close",
+      "remove": "Remove",
+      "addModel": "Add model"
+    },
+    "draft": {
+      "reasonLabel": "Reason for the change",
+      "reasonPlaceholder": "Reason for the change (required)",
+      "readOnlyHint": "You are viewing the active version. To change anything, create a draft with the reason for the change."
+    },
+    "publish": {
+      "unmeasured": "Publish without measurement",
+      "unmeasuredHint": "Emergencies only: lets you change the model that answers first without a measurement backing it. It is flagged in the history.",
+      "reasonPlaceholder": "Reason for publishing without measurement (required)"
+    },
+    "notices": {
+      "draftCreated": "Draft created.",
+      "draftSaved": "Draft saved.",
+      "validationPassed": "Validation passed: it can be published.",
+      "validationFailed": "Validation found blockers. Review them below.",
+      "published": "Published. It takes effect in a few seconds.",
+      "restored": "Version restored and published."
+    },
+    "errors": {
+      "generic": "The action could not be completed.",
+      "load": "The catalogue could not be loaded."
+    },
+    "validation": {
+      "valid": "Validation passed",
+      "invalid": "Validation has blockers",
+      "checkedAt": "Checked on {date} against version {version}",
+      "blocking": "Blockers (prevent publishing)",
+      "warnings": "Warnings",
+      "headChanges": "Changes to who answers first",
+      "probes": "Real test calls",
+      "probeTools": "tools",
+      "probe": {
+        "ok": "ok",
+        "failed": "failed"
+      }
+    },
+    "models": {
+      "columns": {
+        "model": "Model",
+        "provider": "Provider",
+        "tier": "Tier",
+        "priceIn": "Input",
+        "priceCached": "Cache read",
+        "priceCacheWrite": "Cache write",
+        "priceOut": "Output",
+        "context": "Context (tokens)",
+        "tools": "Tools",
+        "source": "Price source",
+        "checked": "Price checked",
+        "measured": "Latest measurement",
+        "uses": "Used in",
+        "retired": "Retired"
+      },
+      "sourceLink": "View source",
+      "stalePrice": "Checked {days} days ago",
+      "priceNote": "Prices in USD per million tokens, taken from the provider's official page."
+    },
+    "tiers": {
+      "tier_1_premium": "Premium",
+      "tier_2_standard": "Standard",
+      "tier_3_efficient": "Efficient",
+      "tier_4_budget": "Budget"
+    },
+    "routing": {
+      "chainsTitle": "Response chains",
+      "chainsHint": "For each kind of turn, the first model answers and the rest are fallbacks, in order.",
+      "rolesTitle": "Auxiliary roles",
+      "rolesHint": "Internal tasks that ask for a role instead of a model. The first in the list answers.",
+      "head": "Answers first",
+      "emptyList": "Empty list: it cannot be published like this.",
+      "addModel": "Add model…",
+      "moveUp": "Move {model} up",
+      "moveDown": "Move {model} down",
+      "removeFrom": "Remove {model}"
+    },
+    "chains": {
+      "conversation": {
+        "label": "Conversation",
+        "description": "The agent's reply to the customer when no tools are involved."
+      },
+      "tool_calling": {
+        "label": "Tools",
+        "description": "Turns with bookings, lookups or writes through tools."
+      },
+      "classify": {
+        "label": "Classification",
+        "description": "Safety triage, evidence verifier and other short decisions before the reply."
+      }
+    },
+    "roles": {
+      "aux_reasoning": {
+        "label": "Auxiliary reasoning",
+        "description": "Copilot, agent console, handoff, intent interpreter, follow-up and onboarding extraction."
+      },
+      "aux_cheap": {
+        "label": "Low-cost auxiliary",
+        "description": "CRM summaries: high volume and low risk."
+      },
+      "judge_rehearsal": {
+        "label": "Rehearsal judge",
+        "description": "Grades rehearsals. It cannot be the model that answers first."
+      },
+      "judge_quality": {
+        "label": "Quality judge",
+        "description": "Grades quality and certifications."
+      },
+      "vision": {
+        "label": "Images",
+        "description": "Describes the images customers send."
+      }
+    },
+    "history": {
+      "columns": {
+        "version": "Version",
+        "status": "Status",
+        "reason": "Reason",
+        "created": "Created",
+        "published": "Published",
+        "action": "Action"
+      },
+      "status": {
+        "draft": "Draft",
+        "active": "Active",
+        "superseded": "Superseded"
+      },
+      "unmeasured": "Unmeasured",
+      "restoreReason": "Reason for returning",
+      "empty": "No versions saved yet."
+    },
+    "measurements": {
+      "columns": {
+        "model": "Model",
+        "bench": "Test bench",
+        "result": "Passed",
+        "rate": "Rate",
+        "costPerCase": "Cost per case",
+        "version": "Version measured",
+        "measured": "Measured"
+      },
+      "empty": "No measurements recorded yet.",
+      "note": "Measurements are recorded by the testing process. Changing the model that answers first requires a measurement less than 14 days old."
+    },
+    "benches": {
+      "rehearsal_7t": "7-business rehearsal",
+      "signed_confirmation": "Signed confirmation",
+      "classify_verifier": "Classification verifier"
     }
   }
 }

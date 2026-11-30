@@ -1,6 +1,6 @@
 # 0030 — Catálogo LLM configurable sin desplegar, con promoción por medición
 
-- Estado: aceptada; fases 1 (#416), 2 (#417) y 4 implementadas, fases 3 y 5 pendientes
+- Estado: aceptada; fases 1 (#416), 2 (#417), 3 y 4 implementadas, fase 5 pendiente
 - Fecha: 2026-11-09 · Decide: dueño · Autor: Claude
 - Ámbito: `apps/api` (`ai/router`, `ai/health`, `ai/providers`, `settings`, los servicios con modelo fijo), `apps/dashboard` (`admin/settings/ai-config`), `apps/api/scripts/rehearsal`.
 - Relacionadas: [0026](0026-salud-de-proveedores-llm.md) (salud de proveedores), [0027](0027-costo-llm-cache-y-rechazos.md) (precios de caché), [0028](0028-piso-de-herramientas-dentro-del-plan.md) (piso de herramientas), [0029](0029-migracion-del-catalogo-llm-nov-2026.md) (migración del catálogo).
@@ -241,6 +241,13 @@ Decisiones tomadas al implementarla, que precisan lo de arriba:
     - un juez nuevo (`judge_quality` o `judge_rehearsal`) exige «publicar sin medición», porque cambia la vara con que se mide todo lo demás;
     - los roles auxiliares solo dejan un aviso.
   - **Dónde queda.** La validación guarda en `promotion` las mediciones que usó. Si la tabla no responde, todo cambio de cabeza cuenta como sin medición.
+
+## Implementación de la fase 3 (30-nov-2026)
+
+- **Dónde vive.** `apps/dashboard/src/app/admin/settings/ai-catalog/page.tsx`, en Configuración → IA avanzada, solo `super_admin` (`dashboard-page-access.ts`). Es una página propia y no una pestaña de `ai-config`, que sigue guardando el modelo por defecto, la temperatura y los tokens.
+- **Qué hace.** Muestra la versión activa en solo lectura. Con un borrador (que pide motivo) se editan modelos, precios, nivel, contexto, herramientas, fuente y fecha del precio, retiro, y el orden de cadenas y roles. Guardar, validar, publicar, «publicar sin medición» con motivo, historial y volver a una versión usan los endpoints de la fase 2 sin cambios.
+- **Precios.** La pantalla los muestra y edita en USD por millón de tokens, como los publica cada proveedor; el API los sigue guardando por 1k (`lib/llm-catalog-draft.ts`). Un precio revisado hace más de 30 días se marca.
+- **Lo que no hace.** No registra mediciones (las escribe el runner) ni lanza el banco de pruebas. La lista de proveedores es la del API: uno nuevo sigue exigiendo código. Audio, embeddings y el costo por imagen siguen fuera del catálogo.
 
 ## Consecuencias
 

@@ -288,6 +288,7 @@ const NAVIGATION_ROUTE_DEFINITIONS = [
   { id: "platformPlans", pattern: "/admin/plans", titleKey: "nav.items.plans", scope: "platform" },
   { id: "platformBillingOps", pattern: "/admin/billing-ops", titleKey: "nav.items.billingOps", scope: "platform" },
   { id: "platformSettingsAiConfig", pattern: "/admin/settings/ai-config", titleKey: "settings.items.aiConfig.label", scope: "platform", parentId: "settings" },
+  { id: "platformSettingsAiCatalog", pattern: "/admin/settings/ai-catalog", titleKey: "settings.items.aiCatalog.label", scope: "platform", parentId: "settings" },
   { id: "platformSettingsAiProviders", pattern: "/admin/settings/ai-providers", titleKey: "settings.items.aiProviders.label", scope: "platform", parentId: "settings" },
   { id: "platformSettingsChannels", pattern: "/admin/settings/channels", titleKey: "settings.items.channelConfig.label", scope: "platform", parentId: "settings" },
   { id: "platformSettings", pattern: "/admin/settings/platform", titleKey: "settings.items.advanced.label", scope: "platform", parentId: "settings" },

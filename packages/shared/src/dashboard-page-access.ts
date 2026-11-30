@@ -89,6 +89,8 @@ export const DASHBOARD_PAGE_RULES: readonly DashboardPageRule[] = [
     { prefix: "/admin/settings/platform", roles: [ROLE_KEYS.SUPER_ADMIN] },
     { prefix: "/admin/settings/ai-providers", roles: [ROLE_KEYS.SUPER_ADMIN] },
     { prefix: "/admin/settings/ai-config", roles: [ROLE_KEYS.SUPER_ADMIN] },
+    // Catálogo LLM (ADR-0030): una publicación cambia el modelo de todos los tenants.
+    { prefix: "/admin/settings/ai-catalog", roles: [ROLE_KEYS.SUPER_ADMIN] },
     { prefix: "/admin/settings/channels", roles: [ROLE_KEYS.SUPER_ADMIN] },
 
     // Read-only quality evidence is visible to supervisors. Agent editing below

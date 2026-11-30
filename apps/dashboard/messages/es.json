@@ -2108,6 +2108,10 @@
         "label": "Config IA",
         "description": "Modelo por defecto, tier y comportamiento"
       },
+      "aiCatalog": {
+        "label": "Catálogo de modelos",
+        "description": "Modelos, precios, orden de respaldo y roles, sin desplegar"
+      },
       "channelConfig": {
         "label": "Configuración de canales",
         "description": "Credenciales y números de teléfono"
@@ -16295,6 +16299,182 @@
       "topErrorLine": "{calls} llamadas · {tenants} tenants",
       "noErrors": "Sin errores en el período.",
       "noData": "Sin llamadas en el período."
+    }
+  },
+  "aiCatalog": {
+    "title": "Catálogo de modelos de IA",
+    "subtitle": "Qué modelos existen, cuánto cuestan, en qué orden responden y cuál cumple cada rol. Los cambios se preparan en un borrador, se validan con una llamada real y al publicarse rigen en segundos, sin desplegar.",
+    "loading": "Cargando catálogo…",
+    "tabs": {
+      "models": "Modelos y precios",
+      "routing": "Cadenas y roles",
+      "history": "Historial",
+      "measurements": "Mediciones"
+    },
+    "status": {
+      "active": "Versión activa: {version}",
+      "draft": "Borrador {version}",
+      "unsaved": "cambios sin guardar",
+      "sameAsSeed": "Igual a la configuración base del código.",
+      "differsFromSeed": "Difiere de la configuración base del código."
+    },
+    "actions": {
+      "createDraft": "Crear borrador",
+      "save": "Guardar borrador",
+      "validate": "Validar",
+      "publish": "Publicar",
+      "restore": "Volver a esta versión",
+      "confirm": "Confirmar",
+      "dismiss": "Cerrar",
+      "remove": "Quitar",
+      "addModel": "Agregar modelo"
+    },
+    "draft": {
+      "reasonLabel": "Motivo del cambio",
+      "reasonPlaceholder": "Motivo del cambio (obligatorio)",
+      "readOnlyHint": "Estás viendo la versión activa. Para cambiar algo, crea un borrador con el motivo del cambio."
+    },
+    "publish": {
+      "unmeasured": "Publicar sin medición",
+      "unmeasuredHint": "Solo para emergencias: permite cambiar el modelo que responde primero sin una medición que lo respalde. Queda marcado en el historial.",
+      "reasonPlaceholder": "Motivo de publicar sin medición (obligatorio)"
+    },
+    "notices": {
+      "draftCreated": "Borrador creado.",
+      "draftSaved": "Borrador guardado.",
+      "validationPassed": "La validación pasó: se puede publicar.",
+      "validationFailed": "La validación encontró bloqueos. Revísalos abajo.",
+      "published": "Publicado. Rige en unos segundos.",
+      "restored": "Versión restaurada y publicada."
+    },
+    "errors": {
+      "generic": "No se pudo completar la acción.",
+      "load": "No se pudo cargar el catálogo."
+    },
+    "validation": {
+      "valid": "Validación correcta",
+      "invalid": "Validación con bloqueos",
+      "checkedAt": "Revisado el {date} contra la versión {version}",
+      "blocking": "Bloqueos (impiden publicar)",
+      "warnings": "Avisos",
+      "headChanges": "Cambios en quién responde primero",
+      "probes": "Llamadas reales de prueba",
+      "probeTools": "herramientas",
+      "probe": {
+        "ok": "correcta",
+        "failed": "falló"
+      }
+    },
+    "models": {
+      "columns": {
+        "model": "Modelo",
+        "provider": "Proveedor",
+        "tier": "Nivel",
+        "priceIn": "Entrada",
+        "priceCached": "Caché leída",
+        "priceCacheWrite": "Caché escrita",
+        "priceOut": "Salida",
+        "context": "Contexto (tokens)",
+        "tools": "Herramientas",
+        "source": "Fuente del precio",
+        "checked": "Precio revisado",
+        "measured": "Última medición",
+        "uses": "Se usa en",
+        "retired": "Retirado"
+      },
+      "sourceLink": "Ver fuente",
+      "stalePrice": "Revisado hace {days} días",
+      "priceNote": "Precios en USD por millón de tokens, tomados de la página oficial del proveedor."
+    },
+    "tiers": {
+      "tier_1_premium": "Premium",
+      "tier_2_standard": "Estándar",
+      "tier_3_efficient": "Eficiente",
+      "tier_4_budget": "Económico"
+    },
+    "routing": {
+      "chainsTitle": "Cadenas de respuesta",
+      "chainsHint": "Para cada tipo de turno, el primer modelo responde y los siguientes son respaldo, en orden.",
+      "rolesTitle": "Roles auxiliares",
+      "rolesHint": "Tareas internas que piden un rol en lugar de un modelo. Responde el primero de la lista.",
+      "head": "Responde primero",
+      "emptyList": "Lista vacía: no se puede publicar así.",
+      "addModel": "Agregar modelo…",
+      "moveUp": "Subir {model}",
+      "moveDown": "Bajar {model}",
+      "removeFrom": "Quitar {model}"
+    },
+    "chains": {
+      "conversation": {
+        "label": "Conversación",
+        "description": "Respuesta del agente al cliente cuando no hay herramientas en juego."
+      },
+      "tool_calling": {
+        "label": "Herramientas",
+        "description": "Turnos con reservas, consultas o escrituras por herramientas."
+      },
+      "classify": {
+        "label": "Clasificación",
+        "description": "Triaje de seguridad, verificador de evidencia y otras decisiones cortas previas a la respuesta."
+      }
+    },
+    "roles": {
+      "aux_reasoning": {
+        "label": "Razonamiento auxiliar",
+        "description": "Copiloto, consola del agente, traspaso, intérprete de intención, seguimiento y extracción del onboarding."
+      },
+      "aux_cheap": {
+        "label": "Auxiliar económico",
+        "description": "Resúmenes de CRM: mucho volumen y poco riesgo."
+      },
+      "judge_rehearsal": {
+        "label": "Juez del ensayo",
+        "description": "Califica los ensayos. No puede ser el modelo que responde primero."
+      },
+      "judge_quality": {
+        "label": "Juez de calidad",
+        "description": "Califica la calidad y las certificaciones."
+      },
+      "vision": {
+        "label": "Imágenes",
+        "description": "Describe las imágenes que envía el cliente."
+      }
+    },
+    "history": {
+      "columns": {
+        "version": "Versión",
+        "status": "Estado",
+        "reason": "Motivo",
+        "created": "Creada",
+        "published": "Publicada",
+        "action": "Acción"
+      },
+      "status": {
+        "draft": "Borrador",
+        "active": "Activa",
+        "superseded": "Reemplazada"
+      },
+      "unmeasured": "Sin medición",
+      "restoreReason": "Motivo para volver",
+      "empty": "Todavía no hay versiones guardadas."
+    },
+    "measurements": {
+      "columns": {
+        "model": "Modelo",
+        "bench": "Banco de prueba",
+        "result": "Aciertos",
+        "rate": "Tasa",
+        "costPerCase": "Costo por caso",
+        "version": "Versión medida",
+        "measured": "Medido"
+      },
+      "empty": "Todavía no hay mediciones registradas.",
+      "note": "Las mediciones las registra el proceso de pruebas. Cambiar el modelo que responde primero exige una medición de menos de 14 días."
+    },
+    "benches": {
+      "rehearsal_7t": "Ensayo de 7 negocios",
+      "signed_confirmation": "Confirmación firmada",
+      "classify_verifier": "Verificador de clasificación"
     }
   }
 }

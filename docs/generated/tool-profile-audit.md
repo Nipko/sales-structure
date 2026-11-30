@@ -1,6 +1,6 @@
 # Matriz estructural de herramientas por tipo de negocio
 
-Origen: `98dd8f658306dee0962aadcd604f45232ec44b81`. Fuentes y hashes completos en [JSON](./tool-profile-audit.json).
+Origen: `581b920b474cba5e7ee745f7f962b9c11a88340c`. Fuentes y hashes completos en [JSON](./tool-profile-audit.json).
 
 20 verticales; 80 tipos de negocio; 124 herramientas estáticas; 26 familias nativas; 444 tareas (158 transaccionales).
 

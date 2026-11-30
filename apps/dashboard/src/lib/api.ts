@@ -1335,6 +1335,20 @@ export const api = {
         ),
     getStorageOverview: () => apiGet("/health/storage/overview"),
     getLlmProviderStatus: () => apiGet("/health/llm-providers/status"),
+    // LLM catalogue (ADR-0030): versioned, edited as a draft, validated and published without a deploy.
+    getLlmCatalog: () => apiGet("/admin/llm-catalog"),
+    listLlmCatalogVersions: (limit = 50) => apiGet(`/admin/llm-catalog/versions?limit=${limit}`),
+    getLlmCatalogVersion: (version: number) => apiGet(`/admin/llm-catalog/versions/${version}`),
+    createLlmCatalogDraft: (body: { reason: string; fromVersion?: number }) => apiPost("/admin/llm-catalog/drafts", body),
+    updateLlmCatalogDraft: (version: number, body: { snapshot?: unknown; reason?: string }) =>
+        apiPut(`/admin/llm-catalog/drafts/${version}`, body),
+    validateLlmCatalogDraft: (version: number, body: { unmeasured?: boolean }) =>
+        apiPost(`/admin/llm-catalog/drafts/${version}/validate`, body),
+    publishLlmCatalogDraft: (version: number, body: { unmeasured?: boolean; reason?: string }) =>
+        apiPost(`/admin/llm-catalog/drafts/${version}/publish`, body),
+    restoreLlmCatalogVersion: (version: number, body: { reason: string }) =>
+        apiPost(`/admin/llm-catalog/versions/${version}/restore`, body),
+    listLlmCatalogMeasurements: (limit = 200) => apiGet(`/admin/llm-catalog/measurements?limit=${limit}`),
     getStorageTenants: () => apiGet("/health/storage/tenants"),
     getStorageHistory: (days?: number, tenantId?: string) =>
         apiGet(`/health/storage/history?days=${days ?? 30}${tenantId ? `&tenantId=${encodeURIComponent(tenantId)}` : ""}`),

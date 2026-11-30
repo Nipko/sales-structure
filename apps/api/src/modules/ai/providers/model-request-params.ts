@@ -67,12 +67,19 @@ export const PROVIDER_PARAM_OPTIONS: Readonly<Record<string, { reasoning: readon
     deepseek: { reasoning: ['none', 'thinking_disabled'], maxTokensParam: ['max_tokens'], samplingFixed: true },
     anthropic: { reasoning: ['none', 'thinking_disabled', 'thinking_between_tools'], maxTokensParam: [] },
     google: { reasoning: ['thinking_level_minimal', 'thinking_budget_zero'], maxTokensParam: [], samplingFixed: true },
+    // Proveedores declarados en el catálogo (`OpenAICompatibleProvider`): las tres formas que existen de
+    // apagar el razonamiento en una API compatible con OpenAI.
+    openai_compatible: { reasoning: ['none', 'effort_none', 'thinking_disabled'], maxTokensParam: ['max_tokens', 'max_completion_tokens'], samplingFixed: true },
 };
+
+/** Clave de `PROVIDER_PARAM_OPTIONS` para un proveedor: el suyo si tiene adaptador propio, si no el genérico. */
+export function paramOptionsKey(provider: string): string {
+    return provider in PROVIDER_PARAM_OPTIONS && provider !== 'openai_compatible' ? provider : 'openai_compatible';
+}
 
 /** Problemas de un perfil declarado para ese proveedor; vacío es válido. */
 export function paramProfileProblems(provider: string, profile: unknown): string[] {
-    const options = PROVIDER_PARAM_OPTIONS[provider];
-    if (!options) return ['unknown_provider'];
+    const options = PROVIDER_PARAM_OPTIONS[paramOptionsKey(provider)];
     const p = profile as Partial<ModelParamProfile> | null;
     if (!p || typeof p !== 'object' || Array.isArray(p)) return ['not_object'];
     const problems: string[] = [];
@@ -174,6 +181,15 @@ function openAICompatibleParams(profile: ModelParamProfile, opts: { temperature?
         ...(profile.reasoning === 'effort_none' ? { reasoning_effort: 'none' } : {}),
         temperature,
         ...(max != null ? { [profile.maxTokensParam ?? 'max_tokens']: max } : {}),
+    };
+}
+
+/** Un proveedor declarado en el catálogo: los campos de OpenAI más el apagado estilo DeepSeek si el perfil lo pide. */
+export function openAICompatibleChatParams(provider: string, model: string, opts: { temperature?: number; maxTokens?: number }): Record<string, unknown> {
+    const profile = resolveParamProfile(provider, model);
+    return {
+        ...openAICompatibleParams(profile, opts),
+        ...(profile.reasoning === 'thinking_disabled' ? { thinking: { type: 'disabled' } } : {}),
     };
 }
 

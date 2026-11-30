@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import OpenAI, { toFile } from 'openai';
 import { LlmKeyService } from '../settings/llm-key.service';
-import { transcriptionModel } from '../ai/router/llm-catalog';
+import { activeLlmCatalog, customProvider, type MediaModelConfig } from '../ai/router/llm-catalog';
+import { normalizedBaseUrl } from '../ai/providers/custom-provider';
 import { transcriptionRequestParams } from '../ai/providers/transcription-request';
 import { wholeCentsUsd } from './media-cost';
 
@@ -10,6 +11,8 @@ export interface TranscriptionResult {
     durationSec: number;
     language: string;
     model: string;
+    /** The provider that answered: the first of the catalogue's list, or a later one after a failure. */
+    provider: string;
     /** What the provider charges, in USD, at the catalogue rate. */
     costUsd: number;
     /** `costUsd` in whole cents, rounded up: the unit of the daily media budget. */
@@ -18,19 +21,28 @@ export interface TranscriptionResult {
 
 @Injectable()
 export class AudioTranscriptionService {
-    private client: OpenAI | null = null;
-    private currentKey = '';
+    /** One client per provider, key and base URL. */
+    private readonly clients = new Map<string, OpenAI>();
     private readonly logger = new Logger(AudioTranscriptionService.name);
 
     constructor(private readonly llmKeys: LlmKeyService) {}
 
-    private async ensureClient(): Promise<OpenAI> {
-        const key = await this.llmKeys.getKey('openai');
-        if (!key) throw new Error('OpenAI API key not configured (required for audio transcription)');
-        if (this.client && key === this.currentKey) return this.client;
-        this.client = new OpenAI({ apiKey: key });
-        this.currentKey = key;
-        return this.client;
+    /** The client of that provider: OpenAI, or a provider declared in the catalogue at its own base URL. */
+    private async clientFor(provider: string): Promise<OpenAI | null> {
+        const key = await this.llmKeys.getKey(provider);
+        if (!key) return null;
+        const declared = customProvider(provider);
+        if (provider !== 'openai' && !declared) return null;
+        const baseURL = declared ? normalizedBaseUrl(declared.baseUrl) : undefined;
+        const cacheKey = `${provider}\u0000${baseURL ?? ''}\u0000${key}`;
+        let client = this.clients.get(cacheKey);
+        if (!client) {
+            // A rotated key or a republished URL leaves the old client behind; drop it.
+            for (const stale of [...this.clients.keys()]) if (stale.startsWith(`${provider}\u0000`)) this.clients.delete(stale);
+            client = new OpenAI({ apiKey: key, ...(baseURL ? { baseURL } : {}) });
+            this.clients.set(cacheKey, client);
+        }
+        return client;
     }
 
     async transcribe(
@@ -39,7 +51,14 @@ export class AudioTranscriptionService {
         maxDurationSec: number,
         language?: string,
     ): Promise<TranscriptionResult> {
-        const openai = await this.ensureClient();
+        // Models, in the catalogue's order (ADR-0030): the first one whose provider has a key answers,
+        // and the next one takes over if the call fails.
+        const candidates: Array<{ entry: Readonly<MediaModelConfig>; client: OpenAI }> = [];
+        for (const entry of activeLlmCatalog().media.transcription) {
+            const client = await this.clientFor(entry.provider);
+            if (client) candidates.push({ entry, client });
+        }
+        if (!candidates.length) throw new Error('No audio transcription provider configured (an API key is required)');
 
         // Estimate duration from file size (rough: ~16kbps for Opus voice)
         const estimatedDurationSec = this.estimateDuration(buffer.length, mimeType);
@@ -50,11 +69,22 @@ export class AudioTranscriptionService {
         const ext = this.mimeToExtension(mimeType);
         const file = await toFile(buffer, `audio.${ext}`, { type: mimeType });
 
-        // Model, price per minute and request shape come from the LLM catalogue (ADR-0030).
-        const { id: model, costPerMinuteUsd = 0, params } = transcriptionModel();
-        const response: any = await openai.audio.transcriptions.create(
-            { file, ...transcriptionRequestParams(model, params, language) } as any,
-        );
+        // Model, price per minute and request shape come from the catalogue entry that answered.
+        let response: any;
+        let served = candidates[0].entry;
+        for (const [i, { entry, client }] of candidates.entries()) {
+            try {
+                response = await client.audio.transcriptions.create(
+                    { file, ...transcriptionRequestParams(entry.id, entry.params, language) } as any,
+                );
+                served = entry;
+                break;
+            } catch (error: any) {
+                if (i === candidates.length - 1) throw error;
+                this.logger.warn(`[AudioTranscription] ${entry.provider}/${entry.id} failed (${String(error?.message ?? error).slice(0, 120)}); trying ${candidates[i + 1].entry.id}`);
+            }
+        }
+        const { id: model, costPerMinuteUsd = 0 } = served;
 
         const actualDuration = (response as any).duration || estimatedDurationSec;
         const costUsd = (actualDuration / 60) * costPerMinuteUsd;
@@ -67,6 +97,7 @@ export class AudioTranscriptionService {
             durationSec: actualDuration,
             language: (response as any).language || language || 'unknown',
             model,
+            provider: served.provider,
             costUsd,
             costCentsUsd,
         };

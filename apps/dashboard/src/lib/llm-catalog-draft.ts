@@ -14,8 +14,27 @@ export const VISION_ROLES = ["vision", "vision_budget"] as const;
 export const MEDIA_KINDS = ["transcription", "embedding"] as const;
 export type MediaKind = (typeof MEDIA_KINDS)[number];
 export const CATALOG_TIERS = ["tier_1_premium", "tier_2_standard", "tier_3_efficient", "tier_4_budget"] as const;
-/** Providers with an adapter in the API. A new one still needs code. */
+/** Providers with their own adapter in the API. OpenAI-compatible ones are declared in the catalogue instead. */
 export const CATALOG_PROVIDERS = ["openai", "anthropic", "google", "xai", "deepseek"] as const;
+
+/** A provider declared as data: any service that speaks OpenAI Chat Completions at its own base URL. */
+export interface CatalogProvider {
+    id: string;
+    label: string;
+    baseUrl: string;
+}
+
+export const CUSTOM_PROVIDER_ID_RE = /^[a-z][a-z0-9-]{1,30}$/;
+
+export function isBuiltInProvider(provider: string): boolean {
+    return (CATALOG_PROVIDERS as readonly string[]).includes(provider);
+}
+
+/** The settings field that holds a provider's API key, as `GET /settings/api-keys` names it. */
+export function apiKeyField(provider: string): string {
+    if (provider === "google") return "llm.google_ai_api_key";
+    return isBuiltInProvider(provider) ? `llm.${provider}_api_key` : `llm.custom_${provider}_api_key`;
+}
 
 export type CatalogTask = (typeof CATALOG_TASKS)[number];
 export type CatalogRole = (typeof CATALOG_ROLES)[number];
@@ -42,11 +61,17 @@ export const PROVIDER_PARAM_OPTIONS: Record<string, { reasoning: ReasoningContro
     deepseek: { reasoning: ["none", "thinking_disabled"], maxTokensParam: ["max_tokens"], samplingFixed: true },
     anthropic: { reasoning: ["none", "thinking_disabled", "thinking_between_tools"], maxTokensParam: [], samplingFixed: false },
     google: { reasoning: ["thinking_level_minimal", "thinking_budget_zero"], maxTokensParam: [], samplingFixed: true },
+    openai_compatible: { reasoning: ["none", "effort_none", "thinking_disabled"], maxTokensParam: ["max_tokens", "max_completion_tokens"], samplingFixed: true },
 };
+
+/** The options of a provider: its own when it has an adapter, the OpenAI-compatible set for a declared one. */
+export function paramOptionsFor(provider: string) {
+    return isBuiltInProvider(provider) ? PROVIDER_PARAM_OPTIONS[provider] : PROVIDER_PARAM_OPTIONS.openai_compatible;
+}
 
 /** A valid starting profile for that provider, used when «custom» is switched on. */
 export function defaultParamProfile(provider: string): ModelParamProfile {
-    const options = PROVIDER_PARAM_OPTIONS[provider] ?? PROVIDER_PARAM_OPTIONS.openai;
+    const options = paramOptionsFor(provider);
     const profile: ModelParamProfile = { reasoning: options.reasoning[0], sampling: true };
     if (options.maxTokensParam.length) profile.maxTokensParam = options.maxTokensParam[0];
     return profile;
@@ -54,8 +79,7 @@ export function defaultParamProfile(provider: string): ModelParamProfile {
 
 /** `profile` made valid for `provider`: a provider change must not leave options its adapter cannot send. */
 export function fitParamProfile(provider: string, profile: ModelParamProfile): ModelParamProfile {
-    const options = PROVIDER_PARAM_OPTIONS[provider];
-    if (!options) return profile;
+    const options = paramOptionsFor(provider);
     const fitted: ModelParamProfile = {
         reasoning: options.reasoning.includes(profile.reasoning) ? profile.reasoning : options.reasoning[0],
         sampling: options.samplingFixed ? true : profile.sampling,
@@ -117,6 +141,7 @@ export interface CatalogContent {
     models: CatalogModel[];
     chains: Record<string, string[]>;
     roles: Record<string, string[]>;
+    providers: CatalogProvider[];
     media: CatalogMedia;
 }
 
@@ -196,6 +221,18 @@ export function modelUses(content: CatalogContent, modelId: string): string[] {
 export function addableModels(content: CatalogContent, kind: CatalogListKind, name: string): string[] {
     const current = new Set(content[kind]?.[name] ?? []);
     return content.models.filter(m => !m.retired && !current.has(m.id)).map(m => m.id);
+}
+
+/** Every provider a model can use in this version: the built-in ones and the declared ones. */
+export function providerIds(content: CatalogContent): string[] {
+    return [...CATALOG_PROVIDERS, ...(content.providers ?? []).map(p => p.id)];
+}
+
+/** How many chat and audio models use that provider. A provider in use cannot be removed. */
+export function providerUseCount(content: CatalogContent, provider: string): number {
+    return content.models.filter(m => m.provider === provider).length
+        + content.media.transcription.filter(m => m.provider === provider).length
+        + content.media.embedding.filter(m => m.provider === provider).length;
 }
 
 /** Models named by any vision role, in first-seen order: the ones that need a per-image cost. */

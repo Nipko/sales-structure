@@ -15,6 +15,23 @@ const DB_KEY_TO_PROVIDER: Record<string, string> = Object.fromEntries(
     Object.entries(PROVIDER_TO_DB_KEY).map(([k, v]) => [v, k]),
 );
 
+/**
+ * Providers declared in the LLM catalogue (ADR-0030) keep their key under
+ * `llm.custom_<id>_api_key`, encrypted like the built-in ones. The id is the
+ * catalogue's slug; anything else is refused.
+ */
+const CUSTOM_PROVIDER_ID_RE = /^[a-z][a-z0-9-]{1,30}$/;
+const CUSTOM_KEY_RE = /^llm\.custom_([a-z][a-z0-9-]{1,30})_api_key$/;
+
+function dbKeyFor(provider: string): string | undefined {
+    if (PROVIDER_TO_DB_KEY[provider]) return PROVIDER_TO_DB_KEY[provider];
+    return CUSTOM_PROVIDER_ID_RE.test(provider) ? `llm.custom_${provider}_api_key` : undefined;
+}
+
+function providerForDbKey(dbKey: string): string | undefined {
+    return DB_KEY_TO_PROVIDER[dbKey] ?? CUSTOM_KEY_RE.exec(dbKey)?.[1];
+}
+
 const ENV_FALLBACKS: Record<string, string> = {
     openai: 'OPENAI_API_KEY',
     anthropic: 'ANTHROPIC_API_KEY',
@@ -46,7 +63,7 @@ export class LlmKeyService {
     }
 
     async setKey(provider: string, plainKey: string): Promise<void> {
-        const dbKey = PROVIDER_TO_DB_KEY[provider];
+        const dbKey = dbKeyFor(provider);
         if (!dbKey) throw new Error(`Unknown LLM provider: ${provider}`);
 
         const value = plainKey ? this.encrypt(plainKey) : '';
@@ -70,15 +87,25 @@ export class LlmKeyService {
             const key = await this.getKey(provider);
             result[dbKey] = key ? ('•••' + key.slice(-4)) : '';
         }
+        // Providers declared in the LLM catalogue that already have a key.
+        for (const [provider, key] of this.cache) {
+            if (!PROVIDER_TO_DB_KEY[provider]) result[`llm.custom_${provider}_api_key`] = '•••' + key.slice(-4);
+        }
         return result;
     }
 
+    /** Masked key of one provider (built-in or declared in the catalogue), or '' when it has none. */
+    async getMaskedKey(provider: string): Promise<string> {
+        const key = await this.getKey(provider);
+        return key ? ('•••' + key.slice(-4)) : '';
+    }
+
     resolveProviderFromDbKey(dbKey: string): string | undefined {
-        return DB_KEY_TO_PROVIDER[dbKey];
+        return providerForDbKey(dbKey);
     }
 
     isLlmKeyField(key: string): boolean {
-        return key in DB_KEY_TO_PROVIDER;
+        return providerForDbKey(key) !== undefined;
     }
 
     invalidateCache(): void {
@@ -98,7 +125,7 @@ export class LlmKeyService {
 
             this.cache.clear();
             for (const row of rows) {
-                const provider = DB_KEY_TO_PROVIDER[row.key];
+                const provider = providerForDbKey(row.key);
                 if (!provider) continue;
                 try {
                     const value = this.isEncrypted(row.value) ? this.decrypt(row.value) : row.value;

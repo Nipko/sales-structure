@@ -5,11 +5,13 @@ import { RedisService } from '../../redis/redis.service';
 import { LlmKeyService } from '../../settings/llm-key.service';
 import type { ILLMProvider } from '../interfaces/illm-provider.interface';
 import {
-    activeLlmCatalog, CATALOG_ROLES, CATALOG_TASKS, catalogContent, catalogIntegrityProblems, catalogModel,
+    activeLlmCatalog, CATALOG_ROLES, CATALOG_TASKS, catalogContent, catalogIntegrityProblems, catalogModel, customProvider,
     parseLlmCatalogSnapshot, sameCatalogContent, SEED_LLM_CATALOG, setActiveLlmCatalog,
     type LlmCatalogSnapshot, type MediaModelConfig, type ModelConfig,
 } from '../router/llm-catalog';
 import { withParamProfiles } from '../providers/model-request-params';
+import { CustomProviderRegistry } from '../providers/custom-provider.registry';
+import { normalizedBaseUrl } from '../providers/custom-provider';
 import { silentWav, transcriptionRequestParams } from '../providers/transcription-request';
 import { LlmMeasurementService, measurementKey } from './llm-measurement.service';
 import { describeHeadChange, headChangeList, promotionCheck, type HeadChange, type MeasurementLite, type PromotionEvidence } from './promotion-rule';
@@ -103,6 +105,7 @@ export class LlmCatalogService implements OnModuleInit, OnModuleDestroy {
         @Inject('LLM_PROVIDERS') private readonly providers: ILLMProvider[],
         private readonly measurements: LlmMeasurementService,
         @Optional() private readonly config?: ConfigService,
+        @Optional() private readonly customProviders?: CustomProviderRegistry,
     ) { }
 
     /** `LLM_CATALOG_SOURCE=seed` fuerza la semilla de código (interruptor de emergencia). */
@@ -327,7 +330,7 @@ export class LlmCatalogService implements OnModuleInit, OnModuleDestroy {
                 continue;
             }
             // Con los perfiles del borrador: los adaptadores, si no, leerían los de la versión que rige.
-            const probe = await withParamProfiles(id => catalogModel(id, candidate)?.params, () => this.probe(model));
+            const probe = await withParamProfiles(id => catalogModel(id, candidate)?.params, () => this.probe(model, candidate));
             probes.push(probe);
             if (probe.turn !== 'ok' || probe.tools === 'failed') blocking.push(`probe_failed:${model.id}:${probe.error ?? 'unknown'}`);
         }
@@ -342,7 +345,7 @@ export class LlmCatalogService implements OnModuleInit, OnModuleDestroy {
             if (!(await this.llmKeys.isConfigured(audio.provider).catch(() => false))) {
                 warnings.push(`probe_skipped_no_key:${audio.id}`);
             } else {
-                const probe = await this.probeTranscription(audio);
+                const probe = await this.probeTranscription(audio, candidate);
                 probes.push(probe);
                 if (probe.turn !== 'ok') blocking.push(`probe_failed:${audio.id}:${probe.error ?? 'unknown'}`);
             }
@@ -395,8 +398,9 @@ export class LlmCatalogService implements OnModuleInit, OnModuleDestroy {
     }
 
     /** Llamada real con el adaptador del proveedor: un turno corto y, si el modelo tiene herramientas, una llamada a herramienta. */
-    async probe(model: Readonly<ModelConfig>): Promise<CatalogProbe> {
-        const provider = this.providers.find(p => p.providerName === model.provider);
+    async probe(model: Readonly<ModelConfig>, catalog: LlmCatalogSnapshot = activeLlmCatalog()): Promise<CatalogProbe> {
+        // Un proveedor declarado en el borrador todavía no rige: su adaptador se arma con la entrada del borrador.
+        const provider = this.providers.find(p => p.providerName === model.provider) ?? this.customProviders?.get(model.provider, catalog);
         const out: CatalogProbe = { model: model.id, provider: model.provider, turn: 'failed' };
         if (!provider) return { ...out, error: 'no_adapter' };
         try {
@@ -427,13 +431,14 @@ export class LlmCatalogService implements OnModuleInit, OnModuleDestroy {
     }
 
     /** Llamada real de transcripción con el perfil del modelo: un segundo de silencio. El texto puede venir vacío. */
-    async probeTranscription(model: Readonly<MediaModelConfig>): Promise<CatalogProbe> {
+    async probeTranscription(model: Readonly<MediaModelConfig>, catalog: LlmCatalogSnapshot = activeLlmCatalog()): Promise<CatalogProbe> {
         const out: CatalogProbe = { model: model.id, provider: model.provider, turn: 'failed' };
         try {
             const key = await this.llmKeys.getKey(model.provider);
             if (!key) return { ...out, error: 'no_key' };
             const { default: OpenAI, toFile } = await import('openai');
-            const client = new OpenAI({ apiKey: key, timeout: PROBE_TIMEOUT_MS, maxRetries: 0 });
+            const declared = customProvider(model.provider, catalog);
+            const client = new OpenAI({ apiKey: key, timeout: PROBE_TIMEOUT_MS, maxRetries: 0, ...(declared ? { baseURL: normalizedBaseUrl(declared.baseUrl) } : {}) });
             const file = await toFile(silentWav(), 'probe.wav', { type: 'audio/wav' });
             const response: any = await withTimeout(
                 client.audio.transcriptions.create({ file, ...transcriptionRequestParams(model.id, model.params, 'es') } as any),
@@ -529,7 +534,9 @@ export function modelsToProbe(current: LlmCatalogSnapshot, candidate: LlmCatalog
     return candidate.models.filter(m => {
         if (m.retired || !referenced.has(m.id)) return false;
         const before = catalogModel(m.id, current);
-        return !before || before.retired || before.provider !== m.provider || before.supportsTools !== m.supportsTools
+        // Otra URL del mismo proveedor es otro servicio: se vuelve a llamar a sus modelos.
+        const urlChanged = customProvider(m.provider, current)?.baseUrl !== customProvider(m.provider, candidate)?.baseUrl;
+        return !before || before.retired || before.provider !== m.provider || before.supportsTools !== m.supportsTools || urlChanged
             // Un perfil de parámetros distinto es otra llamada: hay que volver a probarla.
             || JSON.stringify(before.params ?? null) !== JSON.stringify(m.params ?? null) || heads.has(m.id);
     });

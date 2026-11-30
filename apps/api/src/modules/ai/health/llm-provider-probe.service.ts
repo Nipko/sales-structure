@@ -4,11 +4,12 @@ import { ConfigService } from '@nestjs/config';
 import { RedisService } from '../../redis/redis.service';
 import { CronLockService } from '../../redis/cron-lock.service';
 import { LlmKeyService } from '../../settings/llm-key.service';
-import { activeLlmCatalog } from '../router/llm-catalog';
+import { activeLlmCatalog, catalogProviderIds, customProvider } from '../router/llm-catalog';
 import {
-    ACCOUNT_FAILURE_BREAKER_SEC, LLM_PROVIDERS, LlmProviderHealthService, llmBreakerOpenKey,
+    ACCOUNT_FAILURE_BREAKER_SEC, LlmProviderHealthService, llmBreakerOpenKey,
 } from './llm-provider-health.service';
-import { deepseekChatExtras, geminiThinkingConfig, openAIChatParams, xaiChatParams } from '../providers/model-request-params';
+import { deepseekChatExtras, geminiThinkingConfig, openAICompatibleChatParams, openAIChatParams, xaiChatParams } from '../providers/model-request-params';
+import { normalizedBaseUrl } from '../providers/custom-provider';
 import { isAccountFailure } from './llm-provider-error';
 
 /** `redis-cli SET llm:probe:drill openai EX 900` -> la proxima sonda corre un simulacro con una clave invalida. */
@@ -68,7 +69,7 @@ export class LlmProviderProbeService {
         const drill = await this.redis.getDel(LLM_PROBE_DRILL_KEY).catch(() => null);
         if (drill) await this.runDrill(drill.trim());
         if (!this.enabled) return;
-        for (const provider of LLM_PROVIDERS) {
+        for (const provider of catalogProviderIds()) {
             try {
                 const key = await this.llmKeys.getKey(provider);
                 if (!key) continue;
@@ -113,7 +114,7 @@ export class LlmProviderProbeService {
 
     /** Simulacro: misma sonda y mismo camino de aviso, con una clave invalida y un proveedor `drill:*`. */
     async runDrill(provider: string): Promise<ProbeResult | null> {
-        if (!(LLM_PROVIDERS as readonly string[]).includes(provider)) {
+        if (!catalogProviderIds().includes(provider)) {
             this.logger.warn(`Drill ignored: unknown provider "${provider}"`);
             return null;
         }
@@ -169,8 +170,15 @@ export class LlmProviderProbeService {
                     generationConfig: { maxOutputTokens: 1, thinkingConfig: geminiThinkingConfig(model) },
                 };
                 break;
-            default:
-                return { ok: false, model, error: { message: `Unknown provider ${provider}` } };
+            default: {
+                // Un proveedor declarado en el catálogo: Chat Completions en su URL base, con el perfil del modelo.
+                const declared = customProvider(provider);
+                if (!declared) return { ok: false, model, error: { message: `Unknown provider ${provider}` } };
+                url = `${normalizedBaseUrl(declared.baseUrl)}/chat/completions`;
+                headers = { ...headers, Authorization: `Bearer ${key}` };
+                body = { model, messages: prompt, ...openAICompatibleChatParams(provider, model, { temperature: 0, maxTokens: 16 }) };
+                break;
+            }
         }
         try {
             const res = await fetch(url, {

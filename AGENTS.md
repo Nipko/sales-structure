@@ -89,7 +89,7 @@ Paths relative to `apps/api/src/modules/` unless they start with `apps/`, `dashb
 | Task | Files |
 |------|-------|
 | Message flow | `conversations/conversations.service.ts` (orchestrator) |
-| Add LLM provider | `ai/providers/*.provider.ts`, `ai/router/llm-router.service.ts` |
+| Add LLM provider | OpenAI-compatible: declare it in the LLM catalogue (`/admin/settings/ai-catalog`, ADR 0030), no code. Another protocol: `ai/providers/*.provider.ts`, `ai/router/llm-router.service.ts` |
 | Agent persona config | `persona/persona.service.ts`, `persona/persona.controller.ts` |
 | Channel adapters | `channels/{channel}/*.adapter.ts`, `channels/channel-gateway.service.ts` |
 | Channel management | `channels/channel-management.controller.ts` (connect IG/Messenger/Telegram) |

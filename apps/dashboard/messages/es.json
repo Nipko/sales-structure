@@ -16309,6 +16309,7 @@
       "models": "Modelos y precios",
       "routing": "Cadenas y roles",
       "media": "Audio, embeddings e imágenes",
+      "providers": "Proveedores",
       "history": "Historial",
       "measurements": "Mediciones"
     },
@@ -16527,6 +16528,27 @@
         "languages": "Lista de códigos (languages)",
         "none": "No enviar idioma"
       }
+    },
+    "providers": {
+      "builtInTitle": "Proveedores integrados",
+      "builtInHint": "Tienen su propio adaptador en el código. Sus claves se administran en Proveedores LLM.",
+      "customTitle": "Proveedores compatibles con OpenAI",
+      "customHint": "Cualquier servicio que hable el protocolo de OpenAI en su propia URL (Amazon Bedrock, Groq, Mistral y otros) se agrega aquí, sin tocar código. Sus modelos se dan de alta en Modelos y precios declarando sus parámetros de llamada.",
+      "columns": {
+        "id": "Identificador",
+        "label": "Nombre",
+        "baseUrl": "URL base",
+        "uses": "Modelos que lo usan",
+        "key": "Clave de API"
+      },
+      "keyConfigured": "Clave configurada",
+      "keyMissing": "Sin clave",
+      "keyPlaceholder": "Pegar clave nueva",
+      "saveKey": "Guardar clave",
+      "keySaved": "Clave guardada.",
+      "add": "Agregar proveedor",
+      "empty": "No hay proveedores agregados.",
+      "keyNote": "La clave se guarda cifrada y de inmediato, fuera del borrador. La URL debe ser HTTPS y pública. Un proveedor en uso no se puede quitar."
     }
   }
 }

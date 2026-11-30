@@ -17,7 +17,8 @@ import {
     operationalUsageAccountingEnabled,
     persistenceDisabled,
 } from '../../../common/types/execution-context';
-import { activeLlmCatalog, catalogModel, roleModel, TOOL_CALLING_LEAD_TIERS, type CatalogRole, type ModelConfig, type TaskType } from './llm-catalog';
+import { activeLlmCatalog, catalogModel, catalogProviderIds, roleModel, TOOL_CALLING_LEAD_TIERS, type CatalogRole, type ModelConfig, type TaskType } from './llm-catalog';
+import { CustomProviderRegistry } from '../providers/custom-provider.registry';
 
 export type { ModelConfig, TaskType, CatalogRole } from './llm-catalog';
 
@@ -98,10 +99,12 @@ export class LLMRouterService {
         private eventEmitter: EventEmitter2,
         private spendGuard?: LlmSpendGuardService,
         @Optional() private providerHealth?: LlmProviderHealthService,
+        @Optional() private customProviders?: CustomProviderRegistry,
     ) { }
 
+    /** El adaptador propio de ese proveedor o, si el catálogo lo declara, el genérico compatible con OpenAI. */
     getProvider(name: string): ILLMProvider {
-        const provider = this.providers.find(p => p.providerName === name);
+        const provider = this.providers.find(p => p.providerName === name) ?? this.customProviders?.get(name);
         if (!provider) throw new Error(`Provider ${name} not found`);
         return provider;
     }
@@ -109,7 +112,7 @@ export class LLMRouterService {
     /** The exact routing policy/configuration used by readonly evaluations; exposes no prices or credentials. */
     async evaluationRoutingSignature(): Promise<string> {
         const catalog = activeLlmCatalog();
-        const configured = await Promise.all(['openai','anthropic','google','xai','deepseek'].map(async name =>
+        const configured = await Promise.all(catalogProviderIds(catalog).map(async name =>
             [name, await this.llmKeys.isConfigured(name)]));
         return createHash('sha256').update(JSON.stringify({registry:catalog.models, chains:catalog.chains, roles:catalog.roles,
             leadTiers:[...TOOL_CALLING_LEAD_TIERS], measurementLead:MEASUREMENT_LEAD_MODEL ?? null, configured, providers:this.providers.map(provider => provider.providerName).sort()})).digest('hex');
@@ -298,7 +301,7 @@ export class LLMRouterService {
             : allConfigs;
 
         const configuredProviders = new Set<string>();
-        for (const p of ['openai', 'anthropic', 'google', 'xai', 'deepseek']) {
+        for (const p of catalogProviderIds(catalog)) {
             if (await this.llmKeys.isConfigured(p)) configuredProviders.add(p);
         }
 
@@ -1204,7 +1207,7 @@ export class LLMRouterService {
         recentFailures: number;
         unhealthyUntil: string | null;
     }>> {
-        const providers = ['openai', 'anthropic', 'google', 'xai', 'deepseek'];
+        const providers = catalogProviderIds();
         const result = [];
         for (const p of providers) {
             const configured = await this.llmKeys.isConfigured(p);

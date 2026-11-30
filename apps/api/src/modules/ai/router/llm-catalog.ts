@@ -11,6 +11,7 @@
  */
 import type { ModelTier } from '@parallext/shared';
 import { transcriptionProfileProblems, type TranscriptionParamProfile } from '../providers/transcription-request';
+import { BUILT_IN_PROVIDERS, customProviderProblems, type CustomProviderConfig } from '../providers/custom-provider';
 import { modelFamily, paramProfileProblems, setParamProfileLookup, type ModelParamProfile } from '../providers/model-request-params';
 
 /**
@@ -267,6 +268,8 @@ export interface LlmCatalogSnapshot {
     readonly models: readonly Readonly<ModelConfig>[];
     readonly chains: Readonly<Record<TaskType, readonly string[]>>;
     readonly roles: Readonly<Record<CatalogRole, readonly string[]>>;
+    /** Proveedores compatibles con OpenAI declarados como dato (paso 4). Los cinco con adaptador propio no van aquí. */
+    readonly providers: readonly Readonly<CustomProviderConfig>[];
     readonly media: Readonly<{
         transcription: readonly Readonly<MediaModelConfig>[];
         embedding: readonly Readonly<MediaModelConfig>[];
@@ -279,12 +282,13 @@ export interface LlmCatalogContent {
     models: ModelConfig[];
     chains: Record<TaskType, string[]>;
     roles: Record<CatalogRole, string[]>;
+    providers: CustomProviderConfig[];
     media: CatalogMedia;
 }
 
 export const CATALOG_TASKS: readonly TaskType[] = ['conversation', 'tool_calling', 'classify'];
-/** Proveedores con adaptador. Uno nuevo exige código (ADR-0030 §1). */
-export const CATALOG_PROVIDERS: readonly string[] = ['openai', 'anthropic', 'google', 'xai', 'deepseek'];
+/** Proveedores con adaptador propio. Uno compatible con OpenAI se declara en `providers`; otro protocolo exige código. */
+export const CATALOG_PROVIDERS: readonly string[] = BUILT_IN_PROVIDERS;
 
 /** Un modelo con sus campos en orden fijo y sin campos ajenos: así dos versiones iguales serializan igual. */
 function canonicalModel(m: ModelConfig): ModelConfig {
@@ -322,6 +326,7 @@ function freezeSnapshot(version: string, s: LlmCatalogContent): LlmCatalogSnapsh
         models: Object.freeze(s.models.map(m => Object.freeze(canonicalModel(m)))),
         chains: Object.freeze(Object.fromEntries(CATALOG_TASKS.map(k => [k, Object.freeze([...s.chains[k]])]))) as LlmCatalogSnapshot['chains'],
         roles: Object.freeze(Object.fromEntries(CATALOG_ROLES.map(k => [k, Object.freeze([...s.roles[k]])]))) as LlmCatalogSnapshot['roles'],
+        providers: Object.freeze(s.providers.map(p => Object.freeze({ id: p.id, label: p.label, baseUrl: p.baseUrl }))),
         media: Object.freeze({
             transcription: Object.freeze(s.media.transcription.map(m => Object.freeze(canonicalMediaModel(m)))),
             embedding: Object.freeze(s.media.embedding.map(m => Object.freeze(canonicalMediaModel(m)))),
@@ -336,6 +341,7 @@ export const SEED_LLM_CATALOG: LlmCatalogSnapshot = freezeSnapshot('seed', {
     models: SEED_MODELS.map(m => ({ ...m, priceSourceUrl: SEED_PRICE_SOURCES[m.provider], priceCheckedAt: SEED_PRICE_CHECKED_AT })),
     chains: SEED_CHAINS,
     roles: SEED_ROLES,
+    providers: [],
     media: {
         transcription: SEED_MEDIA.transcription.map(m => ({ ...m, priceSourceUrl: SEED_PRICE_SOURCES[m.provider], priceCheckedAt: SEED_MEDIA_PRICE_CHECKED_AT })),
         embedding: SEED_MEDIA.embedding.map(m => ({ ...m, priceSourceUrl: SEED_PRICE_SOURCES[m.provider], priceCheckedAt: SEED_MEDIA_PRICE_CHECKED_AT })),
@@ -363,7 +369,7 @@ export function setActiveLlmCatalog(snapshot: LlmCatalogSnapshot): void {
 
 /** El contenido mutable de una versión, para guardarlo o editarlo en un borrador. */
 export function catalogContent(snapshot: LlmCatalogSnapshot): LlmCatalogContent {
-    return JSON.parse(JSON.stringify({ models: snapshot.models, chains: snapshot.chains, roles: snapshot.roles, media: snapshot.media }));
+    return JSON.parse(JSON.stringify({ models: snapshot.models, chains: snapshot.chains, roles: snapshot.roles, providers: snapshot.providers, media: snapshot.media }));
 }
 
 /** Dos versiones con el mismo contenido (el número no cuenta). */
@@ -385,12 +391,20 @@ export function parseLlmCatalogSnapshot(raw: unknown, version: string): { snapsh
     const obj = raw as any;
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { problems: ['snapshot_not_object'] };
     if (!Array.isArray(obj.models) || !obj.models.length) problems.push('models_not_array');
+    // Una versión anterior al paso 4 no trae `providers`: es una lista vacía.
+    const providers: CustomProviderConfig[] = [];
+    if (obj.providers !== undefined && !Array.isArray(obj.providers)) problems.push('providers_not_array');
+    for (const [i, p] of (Array.isArray(obj.providers) ? obj.providers : []).entries()) {
+        if (!p || typeof p !== 'object' || typeof p.id !== 'string' || typeof p.label !== 'string' || typeof p.baseUrl !== 'string') problems.push(`provider_bad_shape:${typeof p?.id === 'string' ? p.id : `#${i}`}`);
+        else providers.push({ id: p.id, label: p.label, baseUrl: p.baseUrl });
+    }
+    const knownProviders = new Set<string>([...CATALOG_PROVIDERS, ...providers.map(p => p.id)]);
     const models: ModelConfig[] = [];
     for (const [i, m] of (Array.isArray(obj.models) ? obj.models : []).entries()) {
         const where = typeof m?.id === 'string' ? m.id : `#${i}`;
         if (!m || typeof m !== 'object') { problems.push(`model_not_object:${where}`); continue; }
         if (typeof m.id !== 'string' || !MODEL_ID_RE.test(m.id)) problems.push(`model_bad_id:${where}`);
-        if (!CATALOG_PROVIDERS.includes(m.provider)) problems.push(`model_unknown_provider:${where}:${String(m.provider)}`);
+        if (!knownProviders.has(m.provider)) problems.push(`model_unknown_provider:${where}:${String(m.provider)}`);
         if (!MODEL_TIERS.includes(m.tier)) problems.push(`model_bad_tier:${where}`);
         for (const f of NUMERIC_FIELDS) if (typeof m[f] !== 'number' || !Number.isFinite(m[f]) || m[f] < 0) problems.push(`model_bad_${f}:${where}`);
         for (const f of OPTIONAL_NUMERIC_FIELDS) {
@@ -422,12 +436,12 @@ export function parseLlmCatalogSnapshot(raw: unknown, version: string): { snapsh
         ? { ...obj.roles, vision_budget: SEED_ROLES.vision_budget.filter(id => models.some(m => m?.id === id && !m.retired)) }
         : obj.roles;
     const roles = lists(rawRoles, CATALOG_ROLES, 'role');
-    const media = parseMedia(obj.media, models, problems);
+    const media = parseMedia(obj.media, models, knownProviders, problems);
     if (problems.length) return { problems };
-    return { snapshot: freezeSnapshot(version, { models, chains: chains as LlmCatalogContent['chains'], roles: roles as LlmCatalogContent['roles'], media }), problems };
+    return { snapshot: freezeSnapshot(version, { models, chains: chains as LlmCatalogContent['chains'], roles: roles as LlmCatalogContent['roles'], providers, media }), problems };
 }
 
-function parseMedia(raw: any, models: readonly ModelConfig[], problems: string[]): CatalogMedia {
+function parseMedia(raw: any, models: readonly ModelConfig[], knownProviders: ReadonlySet<string>, problems: string[]): CatalogMedia {
     if (raw === undefined) {
         // Versión anterior a `media`: la semilla, con el costo por imagen sólo de los modelos que esa versión tiene.
         const seed: CatalogMedia = JSON.parse(JSON.stringify(SEED_LLM_CATALOG.media));
@@ -443,7 +457,7 @@ function parseMedia(raw: any, models: readonly ModelConfig[], problems: string[]
             const where = `${kind}:${typeof m?.id === 'string' ? m.id : `#${i}`}`;
             if (!m || typeof m !== 'object') { problems.push(`media_model_not_object:${where}`); continue; }
             if (typeof m.id !== 'string' || !MODEL_ID_RE.test(m.id)) problems.push(`media_model_bad_id:${where}`);
-            if (typeof m.provider !== 'string' || !CATALOG_PROVIDERS.includes(m.provider)) problems.push(`media_model_unknown_provider:${where}`);
+            if (typeof m.provider !== 'string' || !knownProviders.has(m.provider)) problems.push(`media_model_unknown_provider:${where}`);
             for (const f of ['costPerMinuteUsd', 'costPer1kTokens', 'dimensions'] as const) {
                 if (m[f] != null && (typeof m[f] !== 'number' || !Number.isFinite(m[f]) || m[f] < 0)) problems.push(`media_model_bad_${f}:${where}`);
             }
@@ -460,6 +474,16 @@ function parseMedia(raw: any, models: readonly ModelConfig[], problems: string[]
         else out.imageCostUsd[id] = value;
     }
     return out;
+}
+
+/** El proveedor declarado con ese id, o undefined si es de los que tienen adaptador propio o no existe. */
+export function customProvider(id: string, catalog: LlmCatalogSnapshot = activeLlmCatalog()): Readonly<CustomProviderConfig> | undefined {
+    return catalog.providers.find(p => p.id === id);
+}
+
+/** Todos los proveedores de una versión: los cinco con adaptador propio y los declarados. */
+export function catalogProviderIds(catalog: LlmCatalogSnapshot = activeLlmCatalog()): string[] {
+    return [...CATALOG_PROVIDERS, ...catalog.providers.map(p => p.id)];
 }
 
 /** El modelo de transcripción que rige. */
@@ -519,6 +543,12 @@ export function catalogHeadChanges(from: LlmCatalogSnapshot, to: LlmCatalogSnaps
  */
 export function catalogIntegrityProblems(catalog: LlmCatalogSnapshot): string[] {
     const problems: string[] = [];
+    const providerIds = new Set<string>();
+    for (const p of catalog.providers) {
+        if (providerIds.has(p.id)) problems.push(`duplicate_provider:${p.id}`);
+        providerIds.add(p.id);
+        for (const problem of customProviderProblems(p)) problems.push(`invalid_provider:${p.id}:${problem}`);
+    }
     const ids = new Set<string>();
     for (const m of catalog.models) {
         if (ids.has(m.id)) problems.push(`duplicate_model:${m.id}`);
@@ -575,7 +605,8 @@ export function catalogIntegrityProblems(catalog: LlmCatalogSnapshot): string[] 
             // Audio: un modelo que el código no conoce entra si declara su perfil y su proveedor tiene cliente
             // de audio; la transcripción real de la validación lo comprueba. Embeddings no tiene esa salida.
             if (kind === 'transcription' && m.params) {
-                if (!TRANSCRIPTION_PROVIDERS.includes(m.provider)) problems.push(`transcription_unsupported_provider:${m.provider}:${m.id}`);
+                // OpenAI o un proveedor declarado: el servicio de audio habla el mismo protocolo en otra URL.
+                if (!TRANSCRIPTION_PROVIDERS.includes(m.provider) && !providerIds.has(m.provider)) problems.push(`transcription_unsupported_provider:${m.provider}:${m.id}`);
                 for (const problem of transcriptionProfileProblems(m.params)) problems.push(`invalid_media_profile:${m.id}:${problem}`);
             } else if (kind === 'embedding' && m.params) problems.push(`invalid_media_profile:${m.id}:not_applicable`);
             else if (!isKnownMediaModel(kind, m.provider, m.id)) problems.push(`unknown_media_model:${kind}:${m.provider}:${m.id}`);

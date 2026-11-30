@@ -335,7 +335,7 @@ export class MediaProcessingService {
             costUsd: result.costUsd,
             costCentsUsd: result.costCentsUsd,
             model: result.model,
-            provider: 'openai',
+            provider: result.provider,
         };
     }
 

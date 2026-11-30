@@ -11,6 +11,7 @@ import {
     ObservationSource, PROVIDER_STATUS_LABEL_ES, ProviderObservation, ProviderState,
     SEVERE_STATUSES, FallbackWindow,
 } from './llm-provider-state';
+import { catalogProviderIds } from '../router/llm-catalog';
 
 /** Marca fija en los logs: buscar `LLM_PROVIDER_ALERT` en Loki/Dozzle. */
 export const LLM_PROVIDER_ALERT_MARKER = '[LLM_PROVIDER_ALERT]';
@@ -416,7 +417,7 @@ export class LlmProviderHealthService {
     }> {
         const day = new Date().toISOString().slice(0, 10);
         const errors = await this.redis.hgetall(this.errorsKey(day)).catch(() => ({} as Record<string, string>));
-        const providers = await Promise.all(LLM_PROVIDERS.map(async provider => {
+        const providers = await Promise.all(catalogProviderIds().map(async provider => {
             const state = await this.getState(provider);
             const [breaker, probeRaw, balanceRaw, account] = await Promise.all([
                 this.redis.get(llmBreakerOpenKey(provider)).catch(() => null),

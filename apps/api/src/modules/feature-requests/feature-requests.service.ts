@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import OpenAI from 'openai';
 import { CronLockService } from '../redis/cron-lock.service';
 import { LlmKeyService } from '../settings/llm-key.service';
-import { roleModelForProvider } from '../ai/router/llm-catalog';
+import { embeddingModel, roleModelForProvider } from '../ai/router/llm-catalog';
 import { openAIChatParams } from '../ai/providers/model-request-params';
 
 const STATUSES = ['open', 'under_review', 'planned', 'in_progress', 'shipped', 'declined'] as const;
@@ -355,7 +355,7 @@ export class FeatureRequestsService {
         try {
             const openai = await this.ensureOpenAI();
             const r = await openai.embeddings.create({
-                model: 'text-embedding-3-small',
+                model: embeddingModel().id,
                 input: text.slice(0, 8000),
             });
             return r.data[0].embedding;

@@ -16308,6 +16308,7 @@
     "tabs": {
       "models": "Modelos e preços",
       "routing": "Cadeias e funções",
+      "media": "Áudio, embeddings e imagens",
       "history": "Histórico",
       "measurements": "Medições"
     },
@@ -16437,7 +16438,11 @@
       },
       "vision": {
         "label": "Imagens",
-        "description": "Descreve as imagens enviadas pelo cliente."
+        "description": "Descreve as imagens do cliente nos planos de nível premium e padrão. É usado o primeiro com chave configurada."
+      },
+      "vision_budget": {
+        "label": "Imagens (planos econômicos)",
+        "description": "O mesmo trabalho nos planos de nível eficiente e econômico. É usado o primeiro com chave configurada."
       }
     },
     "history": {
@@ -16475,6 +16480,29 @@
       "rehearsal_7t": "Ensaio de 7 negócios",
       "signed_confirmation": "Confirmação assinada",
       "classify_verifier": "Verificador de classificação"
+    },
+    "media": {
+      "inUse": "Em uso",
+      "transcription": {
+        "title": "Transcrição de áudio",
+        "hint": "Converte em texto as notas de voz do cliente.",
+        "price": "USD por minuto",
+        "note": "Só são aceitos modelos cuja chamada já foi testada no serviço de áudio. Um novo exige uma mudança de código."
+      },
+      "embedding": {
+        "title": "Embeddings",
+        "hint": "Converte o conhecimento do negócio em vetores para a busca.",
+        "price": "USD por milhão de tokens",
+        "dimensions": "Dimensões",
+        "note": "Este modelo não pode ser alterado aqui: todos os vetores salvos foram calculados com ele, e outro modelo obrigaria a recalcular toda a base de conhecimento."
+      },
+      "image": {
+        "title": "Custo por imagem",
+        "hint": "Estimativa de quanto custa descrever uma imagem com cada modelo das funções de imagens.",
+        "price": "USD por imagem",
+        "missing": "Falta",
+        "note": "Cada modelo das funções de imagens precisa deste dado para poder publicar."
+      }
     }
   }
 }

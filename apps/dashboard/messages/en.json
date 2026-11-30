@@ -16308,6 +16308,7 @@
     "tabs": {
       "models": "Models and prices",
       "routing": "Chains and roles",
+      "media": "Audio, embeddings and images",
       "history": "History",
       "measurements": "Measurements"
     },
@@ -16437,7 +16438,11 @@
       },
       "vision": {
         "label": "Images",
-        "description": "Describes the images customers send."
+        "description": "Describes customer images on premium and standard tier plans. The first one with a configured key is used."
+      },
+      "vision_budget": {
+        "label": "Images (budget plans)",
+        "description": "The same job on efficient and budget tier plans. The first one with a configured key is used."
       }
     },
     "history": {
@@ -16475,6 +16480,29 @@
       "rehearsal_7t": "7-business rehearsal",
       "signed_confirmation": "Signed confirmation",
       "classify_verifier": "Classification verifier"
+    },
+    "media": {
+      "inUse": "In use",
+      "transcription": {
+        "title": "Audio transcription",
+        "hint": "Turns customer voice notes into text.",
+        "price": "USD per minute",
+        "note": "Only models whose call is already tested in the audio service are accepted. A new one needs a code change."
+      },
+      "embedding": {
+        "title": "Embeddings",
+        "hint": "Turns the business knowledge into vectors for search.",
+        "price": "USD per million tokens",
+        "dimensions": "Dimensions",
+        "note": "This model cannot be changed here: every stored vector was computed with it, and another model would force recomputing the whole knowledge base."
+      },
+      "image": {
+        "title": "Cost per image",
+        "hint": "Estimate of what describing one image costs with each model in the image roles.",
+        "price": "USD per image",
+        "missing": "Missing",
+        "note": "Every model in the image roles needs this figure before publishing."
+      }
     }
   }
 }

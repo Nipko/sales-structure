@@ -8,7 +8,11 @@
  */
 
 export const CATALOG_TASKS = ["conversation", "tool_calling", "classify"] as const;
-export const CATALOG_ROLES = ["aux_reasoning", "aux_cheap", "judge_rehearsal", "judge_quality", "vision"] as const;
+export const CATALOG_ROLES = ["aux_reasoning", "aux_cheap", "judge_rehearsal", "judge_quality", "vision", "vision_budget"] as const;
+/** Roles whose models describe images: each needs a per-image cost. */
+export const VISION_ROLES = ["vision", "vision_budget"] as const;
+export const MEDIA_KINDS = ["transcription", "embedding"] as const;
+export type MediaKind = (typeof MEDIA_KINDS)[number];
 export const CATALOG_TIERS = ["tier_1_premium", "tier_2_standard", "tier_3_efficient", "tier_4_budget"] as const;
 /** Providers with an adapter in the API. A new one still needs code. */
 export const CATALOG_PROVIDERS = ["openai", "anthropic", "google", "xai", "deepseek"] as const;
@@ -33,10 +37,29 @@ export interface CatalogModel {
     retired?: boolean;
 }
 
+/** Audio transcription and embedding models: priced per minute and per token, outside the chat models. */
+export interface CatalogMediaModel {
+    id: string;
+    provider: string;
+    costPerMinuteUsd?: number;
+    costPer1kTokens?: number;
+    dimensions?: number;
+    priceSourceUrl?: string;
+    priceCheckedAt?: string;
+}
+
+export interface CatalogMedia {
+    transcription: CatalogMediaModel[];
+    embedding: CatalogMediaModel[];
+    /** USD per described image, by model id. */
+    imageCostUsd: Record<string, number>;
+}
+
 export interface CatalogContent {
     models: CatalogModel[];
     chains: Record<string, string[]>;
     roles: Record<string, string[]>;
+    media: CatalogMedia;
 }
 
 export interface CatalogValidation {
@@ -115,6 +138,18 @@ export function modelUses(content: CatalogContent, modelId: string): string[] {
 export function addableModels(content: CatalogContent, kind: CatalogListKind, name: string): string[] {
     const current = new Set(content[kind]?.[name] ?? []);
     return content.models.filter(m => !m.retired && !current.has(m.id)).map(m => m.id);
+}
+
+/** Models named by any vision role, in first-seen order: the ones that need a per-image cost. */
+export function visionModels(content: CatalogContent): string[] {
+    return [...new Set(VISION_ROLES.flatMap(role => content.roles?.[role] ?? []))];
+}
+
+/** A non-negative number from a form field, or `undefined` when empty or invalid. */
+export function parseAmount(input: string): number | undefined {
+    if (!input.trim()) return undefined;
+    const n = Number(input);
+    return Number.isFinite(n) && n >= 0 ? n : undefined;
 }
 
 /** Whole days since the price was checked, or `null` without a valid date. */

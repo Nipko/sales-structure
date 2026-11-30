@@ -987,16 +987,20 @@ export class LLMRouterService {
             const mediaTenantsToScan = opts.tenantId ? [opts.tenantId] : [...new Set([...tenantSet, ...mediaTenantSet])];
             for (const t of mediaTenantsToScan) {
                 const mediaBase = `media:stats:${t}:${date}`;
-                const [audioCount, audioCost, imageCount, imageCost] = await Promise.all([
+                const [audioCount, audioCost, imageCount, imageCost, audioMicro, imageMicro] = await Promise.all([
                     this.redis.get(`${mediaBase}:audio:count`),
                     this.redis.get(`${mediaBase}:audio:cost_cents`),
                     this.redis.get(`${mediaBase}:image:count`),
                     this.redis.get(`${mediaBase}:image:cost_cents`),
+                    this.redis.get(`${mediaBase}:audio:cost_micro_usd`),
+                    this.redis.get(`${mediaBase}:image:cost_micro_usd`),
                 ]);
+                // `cost_micro_usd` is what the files really cost; `cost_cents` rounds each one up to a
+                // whole cent and is only the fallback for days recorded before the precise counter existed.
                 const ac = Number(audioCount || 0);
-                const acost = Number(audioCost || 0) / 100;
+                const acost = audioMicro != null ? Number(audioMicro) / 1_000_000 : Number(audioCost || 0) / 100;
                 const ic = Number(imageCount || 0);
-                const icost = Number(imageCost || 0) / 100;
+                const icost = imageMicro != null ? Number(imageMicro) / 1_000_000 : Number(imageCost || 0) / 100;
                 const totalMedia = ac + ic;
                 const totalMediaCost = acost + icost;
 

@@ -16308,6 +16308,7 @@
     "tabs": {
       "models": "Modelos y precios",
       "routing": "Cadenas y roles",
+      "media": "Audio, embeddings e imágenes",
       "history": "Historial",
       "measurements": "Mediciones"
     },
@@ -16437,7 +16438,11 @@
       },
       "vision": {
         "label": "Imágenes",
-        "description": "Describe las imágenes que envía el cliente."
+        "description": "Describe las imágenes del cliente en los planes de nivel premium y estándar. Se usa el primero con clave configurada."
+      },
+      "vision_budget": {
+        "label": "Imágenes (planes económicos)",
+        "description": "El mismo trabajo en los planes de nivel eficiente y económico. Se usa el primero con clave configurada."
       }
     },
     "history": {
@@ -16475,6 +16480,29 @@
       "rehearsal_7t": "Ensayo de 7 negocios",
       "signed_confirmation": "Confirmación firmada",
       "classify_verifier": "Verificador de clasificación"
+    },
+    "media": {
+      "inUse": "En uso",
+      "transcription": {
+        "title": "Transcripción de audio",
+        "hint": "Convierte en texto las notas de voz del cliente.",
+        "price": "USD por minuto",
+        "note": "Solo se aceptan modelos cuya llamada ya está probada en el servicio de audio. Uno nuevo requiere un cambio de código."
+      },
+      "embedding": {
+        "title": "Embeddings",
+        "hint": "Convierte el conocimiento del negocio en vectores para la búsqueda.",
+        "price": "USD por millón de tokens",
+        "dimensions": "Dimensiones",
+        "note": "Este modelo no se puede cambiar desde aquí: todos los vectores guardados se calcularon con él, y otro modelo obligaría a recalcular toda la base de conocimiento."
+      },
+      "image": {
+        "title": "Costo por imagen",
+        "hint": "Estimación de lo que cuesta describir una imagen con cada modelo de los roles de imágenes.",
+        "price": "USD por imagen",
+        "missing": "Falta",
+        "note": "Cada modelo de los roles de imágenes necesita este dato para poder publicar."
+      }
     }
   }
 }

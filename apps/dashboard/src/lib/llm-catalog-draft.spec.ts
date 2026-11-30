@@ -4,10 +4,12 @@ import {
     latestMeasurements,
     modelUses,
     moveItem,
+    parseAmount,
     per1kFromMillion,
     perMillion,
     priceAgeDays,
     sameContent,
+    visionModels,
     type CatalogContent,
     type CatalogMeasurement,
 } from "./llm-catalog-draft";
@@ -21,6 +23,7 @@ const content: CatalogContent = {
     models: [model("a"), model("b"), model("old", { retired: true })],
     chains: { conversation: ["a", "b"], tool_calling: ["a"], classify: ["b"] },
     roles: { vision: ["b"], aux_cheap: ["a"] },
+    media: { transcription: [], embedding: [], imageCostUsd: {} },
 };
 
 describe("LLM catalogue draft helpers", () => {
@@ -52,6 +55,15 @@ describe("LLM catalogue draft helpers", () => {
         expect(modelUses(content, "old")).toEqual([]);
         expect(addableModels(content, "chains", "tool_calling")).toEqual(["b"]);
         expect(addableModels(content, "roles", "missing")).toEqual(["a", "b"]);
+    });
+
+    it("lists each vision model once and reads amounts from form fields", () => {
+        expect(visionModels({ ...content, roles: { vision: ["b", "a"], vision_budget: ["a", "c"] } })).toEqual(["b", "a", "c"]);
+        expect(visionModels({ ...content, roles: {} })).toEqual([]);
+        expect(parseAmount("0.006")).toBe(0.006);
+        expect(parseAmount(" ")).toBeUndefined();
+        expect(parseAmount("-2")).toBeUndefined();
+        expect(parseAmount("x")).toBeUndefined();
     });
 
     it("computes the age of a price check and rejects a malformed date", () => {

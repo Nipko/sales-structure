@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowDown, ArrowUp, CheckCircle2, History, Layers, ListOrdered, Plus, RotateCcw, Ruler, Save, ShieldCheck, Trash2, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowUp, AudioLines, CheckCircle2, History, Layers, ListOrdered, Plus, RotateCcw, Ruler, Save, ShieldCheck, Trash2, Upload, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { SuperAdminGuard } from "@/components/SuperAdminGuard";
@@ -16,22 +16,27 @@ import {
     CATALOG_TIERS,
     emptyModel,
     latestMeasurements,
+    MEDIA_KINDS,
     modelUses,
     moveItem,
+    parseAmount,
     per1kFromMillion,
     perMillion,
     PRICE_STALE_DAYS,
     priceAgeDays,
     sameContent,
+    visionModels,
     type CatalogContent,
     type CatalogListKind,
     type CatalogMeasurement,
+    type CatalogMediaModel,
     type CatalogModel,
+    type MediaKind,
     type CatalogValidation,
     type CatalogVersionSummary,
 } from "@/lib/llm-catalog-draft";
 
-type TabId = "models" | "routing" | "history" | "measurements";
+type TabId = "models" | "routing" | "media" | "history" | "measurements";
 type PriceField = "costInPer1k" | "costOutPer1k" | "costCachedInPer1k" | "costCacheWritePer1k";
 
 const inputClass = "h-8 w-full rounded-md border border-neutral-200 bg-white px-2 text-xs text-neutral-900 outline-none focus:border-indigo-500 disabled:bg-neutral-50 disabled:text-neutral-500 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:disabled:bg-neutral-900";
@@ -197,7 +202,9 @@ function AICatalogContent() {
             if (before === after) return { ...prev, models };
             const rename = (lists: Record<string, string[]>) =>
                 Object.fromEntries(Object.entries(lists).map(([name, list]) => [name, list.map(id => (id === before ? after : id))]));
-            return { models, chains: rename(prev.chains), roles: rename(prev.roles) };
+            // The per-image cost follows the model under its new id.
+            const imageCostUsd = Object.fromEntries(Object.entries(prev.media.imageCostUsd).map(([id, cost]) => [id === before ? after : id, cost]));
+            return { models, chains: rename(prev.chains), roles: rename(prev.roles), media: { ...prev.media, imageCostUsd } };
         });
     };
 
@@ -214,9 +221,34 @@ function AICatalogContent() {
     const setList = (kind: CatalogListKind, name: string, list: string[]) =>
         setWorking(prev => (prev ? { ...prev, [kind]: { ...prev[kind], [name]: list } } : prev));
 
+    const patchMedia = (kind: MediaKind, index: number, patch: Partial<CatalogMediaModel>) =>
+        setWorking(prev => {
+            if (!prev) return prev;
+            const list = prev.media[kind].map((model, i) => {
+                if (i !== index) return model;
+                const next = { ...model, ...patch };
+                for (const key of ["costPerMinuteUsd", "costPer1kTokens", "priceSourceUrl", "priceCheckedAt"] as const) {
+                    if (next[key] === undefined || next[key] === "") delete next[key];
+                }
+                return next;
+            });
+            return { ...prev, media: { ...prev.media, [kind]: list } };
+        });
+
+    const setImageCost = (modelId: string, value: string) =>
+        setWorking(prev => {
+            if (!prev) return prev;
+            const imageCostUsd = { ...prev.media.imageCostUsd };
+            const amount = parseAmount(value);
+            if (amount === undefined) delete imageCostUsd[modelId];
+            else imageCostUsd[modelId] = amount;
+            return { ...prev, media: { ...prev.media, imageCostUsd } };
+        });
+
     const tabs = useMemo(() => [
         { id: "models", label: t("tabs.models"), icon: Layers },
         { id: "routing", label: t("tabs.routing"), icon: ListOrdered },
+        { id: "media", label: t("tabs.media"), icon: AudioLines },
         { id: "history", label: t("tabs.history"), icon: History },
         { id: "measurements", label: t("tabs.measurements"), icon: Ruler },
     ], [t]);
@@ -422,6 +454,105 @@ function AICatalogContent() {
                             </div>
                         </section>
                     ))}
+                </div>
+            )}
+
+            {tab === "media" && (
+                <div className="space-y-6">
+                    {MEDIA_KINDS.map(kind => (
+                        <section key={kind} className="space-y-3">
+                            <div>
+                                <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{t(`media.${kind}.title`)}</h2>
+                                <p className="text-xs text-neutral-500 dark:text-neutral-400">{t(`media.${kind}.hint`)}</p>
+                            </div>
+                            <div className={cn(cardClass, "overflow-x-auto")}>
+                                <table className="w-full min-w-[720px] text-left text-xs">
+                                    <thead className="border-b border-neutral-200 text-[11px] uppercase tracking-wide text-neutral-500 dark:border-neutral-800">
+                                        <tr>
+                                            <th className="px-3 py-2 font-medium">{t("models.columns.model")}</th>
+                                            <th className="px-3 py-2 font-medium">{t("models.columns.provider")}</th>
+                                            <th className="px-3 py-2 font-medium">{t(`media.${kind}.price`)}</th>
+                                            {kind === "embedding" && <th className="px-3 py-2 font-medium">{t("media.embedding.dimensions")}</th>}
+                                            <th className="px-3 py-2 font-medium">{t("models.columns.source")}</th>
+                                            <th className="px-3 py-2 font-medium">{t("models.columns.checked")}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {shown.media[kind].map((model, index) => {
+                                            const age = priceAgeDays(model.priceCheckedAt);
+                                            // Audio is priced per minute; embeddings per million tokens (stored per 1k).
+                                            const price = kind === "transcription" ? model.costPerMinuteUsd : perMillion(model.costPer1kTokens);
+                                            return (
+                                                <tr key={model.id} className="border-b border-neutral-100 align-top dark:border-neutral-800/60">
+                                                    <td className="px-3 py-2">
+                                                        <span className="font-mono font-semibold text-neutral-900 dark:text-neutral-100">{model.id}</span>
+                                                        {index === 0 && <span className="ml-2 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">{t("media.inUse")}</span>}
+                                                    </td>
+                                                    <td className="px-3 py-2">{model.provider}</td>
+                                                    <td className="px-3 py-2 tabular-nums">
+                                                        {editing
+                                                            ? <input type="number" min="0" step="any" className={cn(inputClass, "w-24")} value={price ?? ""} aria-label={`${model.id} ${t(`media.${kind}.price`)}`}
+                                                                onChange={e => patchMedia(kind, index, kind === "transcription"
+                                                                    ? { costPerMinuteUsd: parseAmount(e.target.value) }
+                                                                    : { costPer1kTokens: per1kFromMillion(e.target.value) })} />
+                                                            : price == null ? "—" : `$${price}`}
+                                                    </td>
+                                                    {kind === "embedding" && <td className="px-3 py-2 tabular-nums">{model.dimensions ?? "—"}</td>}
+                                                    <td className="px-3 py-2">
+                                                        {editing
+                                                            ? <input className={cn(inputClass, "w-56")} value={model.priceSourceUrl ?? ""} onChange={e => patchMedia(kind, index, { priceSourceUrl: e.target.value.trim() })} placeholder="https://" aria-label={t("models.columns.source")} />
+                                                            : model.priceSourceUrl
+                                                                ? <a className="text-indigo-600 underline dark:text-indigo-400" href={model.priceSourceUrl} target="_blank" rel="noreferrer">{t("models.sourceLink")}</a>
+                                                                : "—"}
+                                                    </td>
+                                                    <td className="px-3 py-2">
+                                                        {editing
+                                                            ? <input type="date" className={cn(inputClass, "w-32")} value={model.priceCheckedAt ?? ""} onChange={e => patchMedia(kind, index, { priceCheckedAt: e.target.value })} aria-label={t("models.columns.checked")} />
+                                                            : <span>{model.priceCheckedAt ?? "—"}</span>}
+                                                        {age != null && age > PRICE_STALE_DAYS && (
+                                                            <span className="mt-1 block text-[11px] font-medium text-amber-600 dark:text-amber-400">{t("models.stalePrice", { days: age })}</span>
+                                                        )}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                                <p className="px-3 py-3 text-[11px] text-neutral-500 dark:text-neutral-400">{t(`media.${kind}.note`)}</p>
+                            </div>
+                        </section>
+                    ))}
+                    <section className="space-y-3">
+                        <div>
+                            <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{t("media.image.title")}</h2>
+                            <p className="text-xs text-neutral-500 dark:text-neutral-400">{t("media.image.hint")}</p>
+                        </div>
+                        <div className={cn(cardClass, "overflow-x-auto")}>
+                            <table className="w-full min-w-[420px] text-left text-xs">
+                                <thead className="border-b border-neutral-200 text-[11px] uppercase tracking-wide text-neutral-500 dark:border-neutral-800">
+                                    <tr>
+                                        <th className="px-3 py-2 font-medium">{t("models.columns.model")}</th>
+                                        <th className="px-3 py-2 font-medium">{t("media.image.price")}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {visionModels(shown).map(id => (
+                                        <tr key={id} className="border-b border-neutral-100 dark:border-neutral-800/60">
+                                            <td className="px-3 py-2 font-mono font-semibold text-neutral-900 dark:text-neutral-100">{id}</td>
+                                            <td className="px-3 py-2 tabular-nums">
+                                                {editing
+                                                    ? <input type="number" min="0" step="any" className={cn(inputClass, "w-28")} value={shown.media.imageCostUsd[id] ?? ""} onChange={e => setImageCost(id, e.target.value)} aria-label={`${id} ${t("media.image.price")}`} />
+                                                    : shown.media.imageCostUsd[id] == null
+                                                        ? <span className="font-medium text-red-600">{t("media.image.missing")}</span>
+                                                        : `$${shown.media.imageCostUsd[id]}`}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                            <p className="px-3 py-3 text-[11px] text-neutral-500 dark:text-neutral-400">{t("media.image.note")}</p>
+                        </div>
+                    </section>
                 </div>
             )}
 

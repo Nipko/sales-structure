@@ -292,6 +292,14 @@ export class LlmCatalogService implements OnModuleInit, OnModuleDestroy {
             if (providers.size < 2) blocking.push(`chain_configured_providers:${task}:${providers.size}`);
         }
 
+        // Every stored vector was made by the active embedding model: another one would search a corpus
+        // it cannot read. Changing it is a re-embedding migration, not a catalogue edit.
+        const embeddingBefore = current.media.embedding[0]?.id;
+        const embeddingAfter = candidate.media.embedding[0]?.id;
+        if (embeddingBefore && embeddingAfter && embeddingBefore !== embeddingAfter) {
+            blocking.push(`embedding_head_change_requires_reembedding:${embeddingBefore}->${embeddingAfter}`);
+        }
+
         const changes = headChangeList(current, candidate);
         const headChanges = changes.map(describeHeadChange);
         let unmeasured = false;

@@ -247,7 +247,19 @@ Decisiones tomadas al implementarla, que precisan lo de arriba:
 - **Dónde vive.** `apps/dashboard/src/app/admin/settings/ai-catalog/page.tsx`, en Configuración → IA avanzada, solo `super_admin` (`dashboard-page-access.ts`). Es una página propia y no una pestaña de `ai-config`, que sigue guardando el modelo por defecto, la temperatura y los tokens.
 - **Qué hace.** Muestra la versión activa en solo lectura. Con un borrador (que pide motivo) se editan modelos, precios, nivel, contexto, herramientas, fuente y fecha del precio, retiro, y el orden de cadenas y roles. Guardar, validar, publicar, «publicar sin medición» con motivo, historial y volver a una versión usan los endpoints de la fase 2 sin cambios.
 - **Precios.** La pantalla los muestra y edita en USD por millón de tokens, como los publica cada proveedor; el API los sigue guardando por 1k (`lib/llm-catalog-draft.ts`). Un precio revisado hace más de 30 días se marca.
-- **Lo que no hace.** No registra mediciones (las escribe el runner) ni lanza el banco de pruebas. La lista de proveedores es la del API: uno nuevo sigue exigiendo código. Audio, embeddings y el costo por imagen siguen fuera del catálogo.
+- **Lo que no hace.** No registra mediciones (las escribe el runner) ni lanza el banco de pruebas. La lista de proveedores es la del API: uno nuevo sigue exigiendo código.
+
+## Audio, embeddings e imágenes dentro del catálogo (30-nov-2026)
+
+Hasta hoy `whisper-1`, `text-embedding-3-small`, el precio del audio y el costo por imagen eran literales en `audio-transcription.service`, `knowledge.service`, `feature-requests.service` e `image-vision.service`, y el orden de proveedores de visión estaba escrito en ese último.
+
+- **Sección `media` del snapshot**, aparte de `models`: `transcription[]` (USD por minuto), `embedding[]` (USD por 1k tokens y dimensiones) e `imageCostUsd` (USD por imagen, por modelo). Va aparte porque el router, la sonda de salud, la firma de ruteo y los planes de certificación recorren `models` y suponen un modelo de chat. Cambiar un precio de `media` no cambia la firma de ruteo ni invalida ensayos.
+- **Rol nuevo `vision_budget`.** `image-vision.service` usa el primer modelo con clave de `vision` (planes tier_1/2) o de `vision_budget` (tier_3/4). La semilla conserva el orden que el servicio tenía escrito: xAI, OpenAI, Google para los primeros y Google, xAI, OpenAI para los segundos. Reordenar es ahora una publicación.
+- **Validaciones nuevas** (`catalogIntegrityProblems`): cada modelo de los roles de visión necesita costo por imagen y un proveedor con adaptador de visión; audio y embeddings necesitan precio, fuente y fecha, y ser un modelo cuya llamada está escrita en el servicio (`isKnownMediaModel`, la misma regla que `modelFamily`); el embedding debe dar 1536 dimensiones.
+- **El modelo de embeddings no se cambia desde el panel.** `validate` bloquea con `embedding_head_change_requires_reembedding`: todos los vectores guardados salieron del modelo activo. Cambiarlo es una migración con recálculo, no una edición del catálogo.
+- **Versiones anteriores.** Un snapshot guardado sin `media` ni `vision_budget` se completa con la semilla al leerlo, limitado a los modelos que esa versión tiene.
+- **Costo real de medios.** El presupuesto diario (`media:cost:*`) sigue en centavos enteros redondeados hacia arriba: es un tope y reserva antes de llamar. Para reportar se agrega `media:stats:*:cost_micro_usd` con el costo real; el reporte de uso lo prefiere y cae a `cost_cents` en los días anteriores. Antes, una imagen de $0,0002 figuraba como $0,01.
+- **Lo que sigue exigiendo código.** Un modelo de audio distinto de `whisper-1` (OpenAI lo apaga el 26-feb-2027; `gpt-transcribe` usa otros parámetros que hay que verificar contra la API real) y un proveedor de audio o embeddings que no sea OpenAI.
 
 ## Consecuencias
 

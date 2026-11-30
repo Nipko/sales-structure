@@ -16308,6 +16308,7 @@
     "tabs": {
       "models": "Modèles et prix",
       "routing": "Chaînes et rôles",
+      "media": "Audio, embeddings et images",
       "history": "Historique",
       "measurements": "Mesures"
     },
@@ -16437,7 +16438,11 @@
       },
       "vision": {
         "label": "Images",
-        "description": "Décrit les images envoyées par le client."
+        "description": "Décrit les images du client pour les forfaits de niveau premium et standard. Le premier dont la clé est configurée est utilisé."
+      },
+      "vision_budget": {
+        "label": "Images (forfaits économiques)",
+        "description": "Le même travail pour les forfaits de niveau efficace et économique. Le premier dont la clé est configurée est utilisé."
       }
     },
     "history": {
@@ -16475,6 +16480,29 @@
       "rehearsal_7t": "Répétition sur 7 entreprises",
       "signed_confirmation": "Confirmation signée",
       "classify_verifier": "Vérificateur de classification"
+    },
+    "media": {
+      "inUse": "Utilisé",
+      "transcription": {
+        "title": "Transcription audio",
+        "hint": "Convertit en texte les notes vocales du client.",
+        "price": "USD par minute",
+        "note": "Seuls les modèles dont l'appel est déjà testé dans le service audio sont acceptés. Un nouveau modèle exige une modification du code."
+      },
+      "embedding": {
+        "title": "Embeddings",
+        "hint": "Convertit les connaissances de l'entreprise en vecteurs pour la recherche.",
+        "price": "USD par million de tokens",
+        "dimensions": "Dimensions",
+        "note": "Ce modèle ne peut pas être changé ici : tous les vecteurs enregistrés ont été calculés avec lui, et un autre modèle obligerait à recalculer toute la base de connaissances."
+      },
+      "image": {
+        "title": "Coût par image",
+        "hint": "Estimation du coût de description d'une image avec chaque modèle des rôles d'images.",
+        "price": "USD par image",
+        "missing": "Manquant",
+        "note": "Chaque modèle des rôles d'images a besoin de cette donnée avant de publier."
+      }
     }
   }
 }

@@ -3,23 +3,21 @@ import OpenAI from 'openai';
 import { LlmKeyService } from '../settings/llm-key.service';
 import { TenantThrottleService } from '../throttle/tenant-throttle.service';
 import { openAIChatParams, xaiChatParams } from '../ai/providers/model-request-params';
-import { roleModelForProvider } from '../ai/router/llm-catalog';
+import { catalogModel, imageCostUsd, roleModels } from '../ai/router/llm-catalog';
+import { wholeCentsUsd } from './media-cost';
 
 export interface VisionResult {
     description: string;
     model: string;
     provider: string;
+    /** Estimated USD for this image at the catalogue's per-image rate. */
+    costUsd: number;
+    /** `costUsd` in whole cents, rounded up: the unit of the daily media budget. */
     costCentsUsd: number;
 }
 
-// Vision costs per image (approximate, varies by resolution)
-const VISION_COSTS: Record<string, number> = {
-    // Estimaciones a precio de lista con hasta 300 tokens de salida (ADR-0029). Gemini 3.5 cuenta
-    // ~1.090 tokens por imagen (medido el 9-nov-2026); OpenAI y xAI con detail low, unos cientos.
-    'gemini-3.5-flash-lite': 0.11,  // ~$0.0011/img
-    'gpt-6-luna': 0.018,            // ~$0.00018/img
-    'grok-4.3': 0.11,               // ~$0.0011/img
-};
+/** Per-image estimate for a model the catalogue has no figure for (it cannot be published that way). */
+const FALLBACK_IMAGE_COST_USD = 0.0011;
 
 const VISION_SYSTEM_PROMPT = `You are analyzing an image sent by a customer in a business chat conversation.
 Describe what's in the image concisely (1-3 sentences max).
@@ -80,10 +78,10 @@ export class ImageVisionService {
         });
 
         const description = response.choices[0]?.message?.content || '';
-        const costCents = VISION_COSTS[model] || 0.05;
+        const costUsd = imageCostUsd(model) ?? FALLBACK_IMAGE_COST_USD;
 
-        this.logger.log(`[ImageVision] ${model}: "${description.substring(0, 80)}..." ($${(costCents / 100).toFixed(4)})`);
-        return { description, model, provider, costCentsUsd: Math.ceil(costCents) };
+        this.logger.log(`[ImageVision] ${model}: "${description.substring(0, 80)}..." ($${costUsd.toFixed(5)})`);
+        return { description, model, provider, costUsd, costCentsUsd: wholeCentsUsd(costUsd) };
     }
 
     private async describeWithGemini(
@@ -111,12 +109,17 @@ export class ImageVisionService {
         });
 
         const description = result.response.text();
-        const costCents = VISION_COSTS[model] || 0.034;
+        const costUsd = imageCostUsd(model) ?? FALLBACK_IMAGE_COST_USD;
 
-        this.logger.log(`[ImageVision] ${model}: "${description.substring(0, 80)}..." ($${(costCents / 100).toFixed(4)})`);
-        return { description, model, provider: 'google', costCentsUsd: Math.ceil(costCents) };
+        this.logger.log(`[ImageVision] ${model}: "${description.substring(0, 80)}..." ($${costUsd.toFixed(5)})`);
+        return { description, model, provider: 'google', costUsd, costCentsUsd: wholeCentsUsd(costUsd) };
     }
 
+    /**
+     * The first model of the plan's vision role whose provider has a key
+     * (ADR-0030). `vision_budget` orders the tier_3/tier_4 plans and `vision`
+     * the rest; both lists are edited in the catalogue, not here.
+     */
     private async resolveVisionProvider(tenantId: string): Promise<{
         model: string;
         provider: string;
@@ -124,43 +127,28 @@ export class ImageVisionService {
     }> {
         const features = await this.throttle.getPlanFeatures(tenantId);
         const llmTier = features.llmTier as string;
+        const role = llmTier === 'tier_4' || llmTier === 'tier_3' ? 'vision_budget' : 'vision';
 
-        // Lower-tier plans → Gemini Flash (cheapest vision)
-        if (llmTier === 'tier_4' || llmTier === 'tier_3') {
-            const googleKey = await this.llmKeys.getKey('google');
-            const googleModel = roleModelForProvider('vision', 'google');
-            if (googleKey && googleModel) {
-                return { model: googleModel, provider: 'google', client: null };
+        for (const model of roleModels(role)) {
+            const provider = catalogModel(model)?.provider;
+            if (!provider) continue;
+            const key = await this.llmKeys.getKey(provider);
+            if (!key) continue;
+            if (provider === 'google') return { model, provider, client: null };
+            if (provider === 'xai') {
+                if (!this.xaiClient || key !== this.xaiKey) {
+                    this.xaiClient = new OpenAI({ apiKey: key, baseURL: 'https://api.x.ai/v1' });
+                    this.xaiKey = key;
+                }
+                return { model, provider, client: this.xaiClient };
             }
-        }
-
-        // Higher-tier plans or Google not configured → try xAI (primary)
-        const xaiKey = await this.llmKeys.getKey('xai');
-        const xaiModel = roleModelForProvider('vision', 'xai');
-        if (xaiKey && xaiModel) {
-            if (!this.xaiClient || xaiKey !== this.xaiKey) {
-                this.xaiClient = new OpenAI({ apiKey: xaiKey, baseURL: 'https://api.x.ai/v1' });
-                this.xaiKey = xaiKey;
+            if (provider === 'openai') {
+                if (!this.openaiClient || key !== this.openaiKey) {
+                    this.openaiClient = new OpenAI({ apiKey: key });
+                    this.openaiKey = key;
+                }
+                return { model, provider, client: this.openaiClient };
             }
-            return { model: xaiModel, provider: 'xai', client: this.xaiClient };
-        }
-
-        // Fallback to OpenAI
-        const openaiKey = await this.llmKeys.getKey('openai');
-        const openaiModel = roleModelForProvider('vision', 'openai');
-        if (openaiKey && openaiModel) {
-            if (!this.openaiClient || openaiKey !== this.openaiKey) {
-                this.openaiClient = new OpenAI({ apiKey: openaiKey });
-                this.openaiKey = openaiKey;
-            }
-            return { model: openaiModel, provider: 'openai', client: this.openaiClient };
-        }
-
-        // Last resort: Google
-        const googleKey = await this.llmKeys.getKey('google');
-        const googleModel = roleModelForProvider('vision', 'google');
-        if (googleKey && googleModel) {
-            return { model: googleModel, provider: 'google', client: null };
         }
 
         throw new Error('No vision-capable LLM provider configured');

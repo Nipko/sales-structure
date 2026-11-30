@@ -273,6 +273,17 @@ export class LlmProviderHealthService {
         });
     }
 
+    /**
+     * Aviso de la vigilancia del catálogo (ADR-0030 §6) por este mismo canal. `dedupSec` es cada
+     * cuánto se repite mientras el hallazgo siga ahí.
+     */
+    async alertCatalog(key: string, severity: LlmProviderHealthAlert['severity'], subject: string, html: string, dedupSec: number): Promise<void> {
+        if (!(await this.gate(`llm:catalog:alerted:${key}`, dedupSec))) return;
+        this.logger.warn(`${LLM_PROVIDER_ALERT_MARKER} catalog_watch=${key} subject="${subject}"`);
+        // Un aviso informativo (candidatos, precios por revisar) no abre incidente.
+        this.emit({ key: `llm:catalog:${key}`, severity, subject, html, value: 1, ...(severity === 'info' ? { noIncident: true } : {}) });
+    }
+
     private emit(alert: LlmProviderHealthAlert): void {
         try {
             this.events.emit(LLM_PROVIDER_HEALTH_ALERT_EVENT, alert);

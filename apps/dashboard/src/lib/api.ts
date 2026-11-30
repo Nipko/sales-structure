@@ -1349,6 +1349,8 @@ export const api = {
     restoreLlmCatalogVersion: (version: number, body: { reason: string }) =>
         apiPost(`/admin/llm-catalog/versions/${version}/restore`, body),
     listLlmCatalogMeasurements: (limit = 200) => apiGet(`/admin/llm-catalog/measurements?limit=${limit}`),
+    getLlmCatalogWatch: () => apiGet("/admin/llm-catalog/watch"),
+    runLlmCatalogWatch: () => apiPost("/admin/llm-catalog/watch/run", {}),
     getStorageTenants: () => apiGet("/health/storage/tenants"),
     getStorageHistory: (days?: number, tenantId?: string) =>
         apiGet(`/health/storage/history?days=${days ?? 30}${tenantId ? `&tenantId=${encodeURIComponent(tenantId)}` : ""}`),

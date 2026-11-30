@@ -16310,6 +16310,7 @@
       "routing": "Chains and roles",
       "media": "Audio, embeddings and images",
       "providers": "Providers",
+      "watch": "Watch",
       "history": "History",
       "measurements": "Measurements"
     },
@@ -16383,7 +16384,8 @@
         "measured": "Latest measurement",
         "uses": "Used in",
         "retired": "Retired",
-        "params": "Request parameters"
+        "params": "Request parameters",
+        "retiresAt": "Retires on"
       },
       "sourceLink": "View source",
       "stalePrice": "Checked {days} days ago",
@@ -16549,6 +16551,43 @@
       "add": "Add provider",
       "empty": "No providers added.",
       "keyNote": "The key is stored encrypted and at once, outside the draft. The URL must be HTTPS and public. A provider in use cannot be removed."
+    },
+    "watch": {
+      "title": "Provider watch",
+      "checkedAt": "Last check: {date}, against version {version}",
+      "never": "No check has run yet.",
+      "runNow": "Check now",
+      "ran": "Check finished.",
+      "hint": "Once a day the model list of every provider with a key is read and compared with the catalogue. The check changes nothing: it only reports and alerts.",
+      "noProviders": "No provider has a key configured.",
+      "listed": "{count} models listed",
+      "listFailed": "the list could not be read ({error})",
+      "missing": {
+        "title": "Models in use the provider no longer lists",
+        "hint": "It is usually the sign that comes before the model stops answering. Lower it or retire it in a draft.",
+        "empty": "Every model in use is still listed."
+      },
+      "retiring": {
+        "title": "Models about to be retired",
+        "hint": "From the retirement date each model has in the catalogue. The notice starts 60 days before.",
+        "empty": "No model has a retirement date coming up.",
+        "inDays": "retires on {date}, in {days} days",
+        "past": "its retirement date ({date}) has passed"
+      },
+      "stale": {
+        "title": "Prices to review",
+        "hint": "Prices nobody has checked against the provider's official page in more than 30 days.",
+        "empty": "Every price was checked in the last 30 days.",
+        "noDate": "no check date"
+      },
+      "candidates": {
+        "title": "New models from the providers",
+        "hint": "They are in the provider's list and not in the catalogue. They are candidates to evaluate: adding them is your call.",
+        "empty": "No new models.",
+        "needsProfile": "its parameters must be declared",
+        "knownFamily": "known family",
+        "omitted": "And {count} more not shown."
+      }
     }
   }
 }

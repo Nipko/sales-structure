@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowDown, ArrowUp, AudioLines, CheckCircle2, History, Layers, ListOrdered, Plug, Plus, RotateCcw, Ruler, Save, ShieldCheck, Trash2, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowUp, AudioLines, CheckCircle2, History, Layers, ListOrdered, Plug, Plus, Radar, RefreshCw, RotateCcw, Ruler, Save, ShieldCheck, Trash2, Upload, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { SuperAdminGuard } from "@/components/SuperAdminGuard";
@@ -36,6 +36,7 @@ import {
     TRANSCRIPTION_LANGUAGE_PARAMS,
     TRANSCRIPTION_RESPONSE_FORMATS,
     visionModels,
+    watchAttentionCount,
     type CatalogContent,
     type CatalogListKind,
     type CatalogMeasurement,
@@ -45,12 +46,13 @@ import {
     type MediaKind,
     type CatalogValidation,
     type CatalogVersionSummary,
+    type CatalogWatchReport,
     type MaxTokensParam,
     type ReasoningControl,
     type TranscriptionParamProfile,
 } from "@/lib/llm-catalog-draft";
 
-type TabId = "models" | "routing" | "media" | "providers" | "history" | "measurements";
+type TabId = "models" | "routing" | "media" | "providers" | "watch" | "history" | "measurements";
 type PriceField = "costInPer1k" | "costOutPer1k" | "costCachedInPer1k" | "costCacheWritePer1k";
 
 const inputClass = "h-8 w-full rounded-md border border-neutral-200 bg-white px-2 text-xs text-neutral-900 outline-none focus:border-indigo-500 disabled:bg-neutral-50 disabled:text-neutral-500 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:disabled:bg-neutral-900";
@@ -91,6 +93,7 @@ function AICatalogContent() {
     // Masked API keys by settings field. Keys are saved at once, outside the draft: they are secrets, not catalogue content.
     const [keys, setKeys] = useState<Record<string, string>>({});
     const [keyDrafts, setKeyDrafts] = useState<Record<string, string>>({});
+    const [watch, setWatch] = useState<CatalogWatchReport | null>(null);
 
     const loadKeys = useCallback(async () => {
         const result = await api.getApiKeys();
@@ -98,9 +101,10 @@ function AICatalogContent() {
     }, []);
 
     const load = useCallback(async () => {
-        const [current, list, measured] = await Promise.all([
-            api.getLlmCatalog(), api.listLlmCatalogVersions(), api.listLlmCatalogMeasurements(),
+        const [current, list, measured, watched] = await Promise.all([
+            api.getLlmCatalog(), api.listLlmCatalogVersions(), api.listLlmCatalogMeasurements(), api.getLlmCatalogWatch(),
         ]);
+        if (watched.success) setWatch((watched.data as CatalogWatchReport | null) ?? null);
         if (!current.success || !current.data) {
             setLoadError(true);
             setLoading(false);
@@ -215,7 +219,7 @@ function AICatalogContent() {
                 if (!next.params && !isBuiltInProvider(next.provider)) next.params = defaultParamProfile(next.provider);
                 if (next.params) next.params = fitParamProfile(next.provider, next.params);
                 else delete next.params;
-                for (const key of ["costCachedInPer1k", "costCacheWritePer1k", "priceSourceUrl", "priceCheckedAt"] as const) {
+                for (const key of ["costCachedInPer1k", "costCacheWritePer1k", "priceSourceUrl", "priceCheckedAt", "retiresAt"] as const) {
                     if (next[key] === undefined || next[key] === "") delete next[key];
                 }
                 if (!next.retired) delete next.retired;
@@ -253,7 +257,7 @@ function AICatalogContent() {
             const list = prev.media[kind].map((model, i) => {
                 if (i !== index) return model;
                 const next = { ...model, ...patch };
-                for (const key of ["costPerMinuteUsd", "costPer1kTokens", "priceSourceUrl", "priceCheckedAt"] as const) {
+                for (const key of ["costPerMinuteUsd", "costPer1kTokens", "priceSourceUrl", "priceCheckedAt", "retiresAt"] as const) {
                     if (next[key] === undefined || next[key] === "") delete next[key];
                 }
                 if (!next.params) delete next.params;
@@ -288,14 +292,24 @@ function AICatalogContent() {
         await loadKeys();
     });
 
+    const runWatch = () => run(async () => {
+        const result = await api.runLlmCatalogWatch();
+        if (!result.success) return fail(result);
+        setWatch(result.data as CatalogWatchReport);
+        setNotice({ type: "success", text: t("watch.ran") });
+    });
+
+    const attention = watchAttentionCount(watch);
+
     const tabs = useMemo(() => [
         { id: "models", label: t("tabs.models"), icon: Layers },
         { id: "routing", label: t("tabs.routing"), icon: ListOrdered },
         { id: "media", label: t("tabs.media"), icon: AudioLines },
         { id: "providers", label: t("tabs.providers"), icon: Plug },
+        { id: "watch", label: t("tabs.watch"), icon: Radar, ...(attention ? { badge: attention } : {}) },
         { id: "history", label: t("tabs.history"), icon: History },
         { id: "measurements", label: t("tabs.measurements"), icon: Ruler },
-    ], [t]);
+    ], [t, attention]);
 
     if (loading) return <p className="text-sm text-neutral-500">{t("loading")}</p>;
     if (loadError || !shown) return <p className="text-sm text-red-600">{t("errors.load")}</p>;
@@ -376,10 +390,10 @@ function AICatalogContent() {
 
             {tab === "models" && (
                 <div className={cn(cardClass, "overflow-x-auto")}>
-                    <table className="w-full min-w-[1280px] text-left text-xs">
+                    <table className="w-full min-w-[1400px] text-left text-xs">
                         <thead className="border-b border-neutral-200 text-[11px] uppercase tracking-wide text-neutral-500 dark:border-neutral-800">
                             <tr>
-                                {["model", "provider", "tier", "priceIn", "priceCached", "priceCacheWrite", "priceOut", "context", "tools", "params", "source", "checked", "measured", "uses", "retired"].map(column => (
+                                {["model", "provider", "tier", "priceIn", "priceCached", "priceCacheWrite", "priceOut", "context", "tools", "params", "source", "checked", "retiresAt", "measured", "uses", "retired"].map(column => (
                                     <th key={column} className="px-3 py-2 font-medium">{t(`models.columns.${column}`)}</th>
                                 ))}
                                 {editing && <th className="px-3 py-2" />}
@@ -444,6 +458,11 @@ function AICatalogContent() {
                                             {age != null && age > PRICE_STALE_DAYS && !model.retired && (
                                                 <span className="mt-1 block text-[11px] font-medium text-amber-600 dark:text-amber-400">{t("models.stalePrice", { days: age })}</span>
                                             )}
+                                        </td>
+                                        <td className="px-3 py-2">
+                                            {editing
+                                                ? <input type="date" className={cn(inputClass, "w-32")} value={model.retiresAt ?? ""} onChange={e => patchModel(index, { retiresAt: e.target.value })} aria-label={t("models.columns.retiresAt")} />
+                                                : model.retiresAt ?? "—"}
                                         </td>
                                         <td className="px-3 py-2">
                                             {Object.values(latest).length === 0 ? "—" : Object.values(latest).map(row => (
@@ -523,6 +542,7 @@ function AICatalogContent() {
                                             {kind === "transcription" && <th className="px-3 py-2 font-medium">{t("models.columns.params")}</th>}
                                             <th className="px-3 py-2 font-medium">{t("models.columns.source")}</th>
                                             <th className="px-3 py-2 font-medium">{t("models.columns.checked")}</th>
+                                            <th className="px-3 py-2 font-medium">{t("models.columns.retiresAt")}</th>
                                             {kind === "transcription" && editing && <th className="px-3 py-2" />}
                                         </tr>
                                     </thead>
@@ -574,6 +594,11 @@ function AICatalogContent() {
                                                         {age != null && age > PRICE_STALE_DAYS && (
                                                             <span className="mt-1 block text-[11px] font-medium text-amber-600 dark:text-amber-400">{t("models.stalePrice", { days: age })}</span>
                                                         )}
+                                                    </td>
+                                                    <td className="px-3 py-2">
+                                                        {editing
+                                                            ? <input type="date" className={cn(inputClass, "w-32")} value={model.retiresAt ?? ""} onChange={e => patchMedia(kind, index, { retiresAt: e.target.value })} aria-label={t("models.columns.retiresAt")} />
+                                                            : model.retiresAt ?? "—"}
                                                     </td>
                                                     {kind === "transcription" && editing && (
                                                         <td className="whitespace-nowrap px-3 py-2">
@@ -718,6 +743,43 @@ function AICatalogContent() {
                 </div>
             )}
 
+            {tab === "watch" && (
+                <div className="space-y-5">
+                    <div className={cn(cardClass, "flex flex-wrap items-center gap-3 p-4")}>
+                        <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{t("watch.title")}</p>
+                            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                                {watch ? t("watch.checkedAt", { date: new Date(watch.checkedAt).toLocaleString(), version: watch.catalogVersion }) : t("watch.never")}
+                            </p>
+                        </div>
+                        <button className={secondaryButton} disabled={busy} onClick={runWatch}><RefreshCw size={14} />{t("watch.runNow")}</button>
+                    </div>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">{t("watch.hint")}</p>
+                    {watch && (
+                        <>
+                            <div className={cn(cardClass, "flex flex-wrap gap-2 p-4")}>
+                                {watch.providers.length === 0 && <span className="text-xs text-neutral-500">{t("watch.noProviders")}</span>}
+                                {watch.providers.map(provider => (
+                                    <span key={provider.provider} className={cn("rounded-full px-2.5 py-1 text-xs font-medium",
+                                        provider.ok ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400" : "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400")}>
+                                        {provider.provider} · {provider.ok ? t("watch.listed", { count: provider.listed }) : t("watch.listFailed", { error: provider.error ?? "?" })}
+                                    </span>
+                                ))}
+                            </div>
+                            <WatchSection title={t("watch.missing.title")} hint={t("watch.missing.hint")} empty={t("watch.missing.empty")} tone="red"
+                                rows={watch.missing.map(row => ({ key: row.model, main: row.model, detail: `${row.provider} · ${row.uses.join(", ")}` }))} />
+                            <WatchSection title={t("watch.retiring.title")} hint={t("watch.retiring.hint")} empty={t("watch.retiring.empty")} tone="red"
+                                rows={watch.retiring.map(row => ({ key: row.model, main: row.model, detail: row.days >= 0 ? t("watch.retiring.inDays", { date: row.retiresAt, days: row.days }) : t("watch.retiring.past", { date: row.retiresAt }) }))} />
+                            <WatchSection title={t("watch.stale.title")} hint={t("watch.stale.hint")} empty={t("watch.stale.empty")} tone="amber"
+                                rows={watch.stalePrices.map(row => ({ key: row.model, main: row.model, detail: row.days == null ? t("watch.stale.noDate") : t("models.stalePrice", { days: row.days }) }))} />
+                            <WatchSection title={t("watch.candidates.title")} hint={t("watch.candidates.hint")} empty={t("watch.candidates.empty")} tone="neutral"
+                                rows={watch.candidates.map(row => ({ key: `${row.provider}:${row.model}`, main: row.model, detail: `${row.provider} · ${row.needsProfile ? t("watch.candidates.needsProfile") : t("watch.candidates.knownFamily")}` }))}
+                                footer={watch.candidatesOmitted > 0 ? t("watch.candidates.omitted", { count: watch.candidatesOmitted }) : undefined} />
+                        </>
+                    )}
+                </div>
+            )}
+
             {tab === "history" && (
                 <div className={cn(cardClass, "overflow-x-auto")}>
                     <table className="w-full min-w-[760px] text-left text-xs">
@@ -790,6 +852,37 @@ function AICatalogContent() {
                 </div>
             )}
         </div>
+    );
+}
+
+function WatchSection({ title, hint, empty, tone, rows, footer }: {
+    title: string;
+    hint: string;
+    empty: string;
+    tone: "red" | "amber" | "neutral";
+    rows: Array<{ key: string; main: string; detail: string }>;
+    footer?: string;
+}) {
+    const toneClass = rows.length === 0 ? "text-neutral-900 dark:text-neutral-100"
+        : tone === "red" ? "text-red-700 dark:text-red-400" : tone === "amber" ? "text-amber-700 dark:text-amber-400" : "text-neutral-900 dark:text-neutral-100";
+    return (
+        <section className={cn(cardClass, "p-4")}>
+            <h2 className={cn("text-sm font-semibold", toneClass)}>{title}{rows.length > 0 && ` (${rows.length})`}</h2>
+            <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">{hint}</p>
+            {rows.length === 0
+                ? <p className="mt-3 text-xs text-neutral-500 dark:text-neutral-400">{empty}</p>
+                : (
+                    <ul className="mt-3 space-y-1.5">
+                        {rows.map(row => (
+                            <li key={row.key} className="flex flex-wrap items-baseline gap-x-3 rounded-lg bg-neutral-50 px-2 py-1.5 text-xs dark:bg-neutral-800/60">
+                                <span className="font-mono font-semibold text-neutral-900 dark:text-neutral-100">{row.main}</span>
+                                <span className="text-neutral-500 dark:text-neutral-400">{row.detail}</span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            {footer && <p className="mt-2 text-[11px] text-neutral-500 dark:text-neutral-400">{footer}</p>}
+        </section>
     );
 }
 

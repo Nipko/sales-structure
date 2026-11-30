@@ -68,6 +68,8 @@ export interface ModelConfig {
      * contabilizar el gasto histórico (ADR-0027). Nada se borra del catálogo.
      */
     retired?: boolean;
+    /** Fecha ISO (AAAA-MM-DD) en que el proveedor apaga el modelo, si la anunció. La vigilancia diaria avisa antes. */
+    retiresAt?: string;
 }
 
 /** Páginas oficiales de precios por proveedor, verificadas el 9-nov-2026 (ADR-0029). */
@@ -219,6 +221,8 @@ export interface MediaModelConfig {
     params?: TranscriptionParamProfile;
     priceSourceUrl?: string;
     priceCheckedAt?: string;
+    /** Fecha ISO (AAAA-MM-DD) en que el proveedor apaga el modelo, si la anunció. */
+    retiresAt?: string;
 }
 
 export interface CatalogMedia {
@@ -254,7 +258,7 @@ export function isKnownMediaModel(kind: 'transcription' | 'embedding', provider:
 
 const SEED_MEDIA: CatalogMedia = {
     // $0,006 por minuto. OpenAI apaga whisper-1 el 26-feb-2027 (reemplazo: gpt-transcribe).
-    transcription: [{ id: 'whisper-1', provider: 'openai', costPerMinuteUsd: 0.006 }],
+    transcription: [{ id: 'whisper-1', provider: 'openai', costPerMinuteUsd: 0.006, retiresAt: '2027-02-26' }],
     // $0,02 por millón de tokens.
     embedding: [{ id: 'text-embedding-3-small', provider: 'openai', costPer1kTokens: 0.00002, dimensions: EMBEDDING_DIMENSIONS }],
     // Estimaciones a precio de lista con hasta 300 tokens de salida (ADR-0029). Gemini 3.5 cuenta
@@ -306,6 +310,7 @@ function canonicalModel(m: ModelConfig): ModelConfig {
     if (m.priceSourceUrl) out.priceSourceUrl = m.priceSourceUrl;
     if (m.priceCheckedAt) out.priceCheckedAt = m.priceCheckedAt;
     if (m.retired) out.retired = true;
+    if (m.retiresAt) out.retiresAt = m.retiresAt;
     return out;
 }
 
@@ -317,6 +322,7 @@ function canonicalMediaModel(m: MediaModelConfig): MediaModelConfig {
     if (m.params) out.params = { responseFormat: m.params.responseFormat, languageParam: m.params.languageParam };
     if (m.priceSourceUrl) out.priceSourceUrl = m.priceSourceUrl;
     if (m.priceCheckedAt) out.priceCheckedAt = m.priceCheckedAt;
+    if (m.retiresAt) out.retiresAt = m.retiresAt;
     return out;
 }
 
@@ -378,6 +384,7 @@ export function sameCatalogContent(a: LlmCatalogSnapshot, b: LlmCatalogSnapshot)
 }
 
 const MODEL_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$/;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const NUMERIC_FIELDS = ['costPer1kTokens', 'costInPer1k', 'costOutPer1k'] as const;
 const OPTIONAL_NUMERIC_FIELDS = ['costCachedInPer1k', 'costCacheWritePer1k'] as const;
 
@@ -415,6 +422,7 @@ export function parseLlmCatalogSnapshot(raw: unknown, version: string): { snapsh
         if (m.priceSourceUrl != null && typeof m.priceSourceUrl !== 'string') problems.push(`model_bad_priceSourceUrl:${where}`);
         if (m.priceCheckedAt != null && typeof m.priceCheckedAt !== 'string') problems.push(`model_bad_priceCheckedAt:${where}`);
         if (m.retired != null && typeof m.retired !== 'boolean') problems.push(`model_bad_retired:${where}`);
+        if (m.retiresAt != null && typeof m.retiresAt !== 'string') problems.push(`model_bad_retiresAt:${where}`);
         if (m.params != null && (typeof m.params !== 'object' || Array.isArray(m.params))) problems.push(`model_bad_params:${where}`);
         models.push(m as ModelConfig);
     }
@@ -464,6 +472,7 @@ function parseMedia(raw: any, models: readonly ModelConfig[], knownProviders: Re
             if (m.params != null && (typeof m.params !== 'object' || Array.isArray(m.params))) problems.push(`media_model_bad_params:${where}`);
             if (m.priceSourceUrl != null && typeof m.priceSourceUrl !== 'string') problems.push(`media_model_bad_priceSourceUrl:${where}`);
             if (m.priceCheckedAt != null && typeof m.priceCheckedAt !== 'string') problems.push(`media_model_bad_priceCheckedAt:${where}`);
+            if (m.retiresAt != null && typeof m.retiresAt !== 'string') problems.push(`media_model_bad_retiresAt:${where}`);
             out[kind].push(m as MediaModelConfig);
         }
     }
@@ -555,6 +564,7 @@ export function catalogIntegrityProblems(catalog: LlmCatalogSnapshot): string[] 
         ids.add(m.id);
         if (!(m.costInPer1k > 0) || !(m.costOutPer1k > 0)) problems.push(`missing_price:${m.id}`);
         if (m.costCachedInPer1k == null) problems.push(`missing_cache_price:${m.id}`);
+        if (m.retiresAt != null && !ISO_DATE_RE.test(m.retiresAt)) problems.push(`bad_retires_at:${m.id}`);
         // Un retirado ya no recibe llamadas: su familia puede haber salido del código.
         if (m.retired) continue;
         // Una familia desconocida entra si declara su perfil: la llamada real de la validación lo comprueba.
@@ -615,6 +625,7 @@ export function catalogIntegrityProblems(catalog: LlmCatalogSnapshot): string[] 
             if (!/^https:\/\/\S+$/.test(m.priceSourceUrl ?? '')) problems.push(`missing_price_source:${m.id}`);
             if (!/^\d{4}-\d{2}-\d{2}$/.test(m.priceCheckedAt ?? '')) problems.push(`missing_price_checked_at:${m.id}`);
             if (kind === 'embedding' && m.dimensions !== EMBEDDING_DIMENSIONS) problems.push(`embedding_dimensions:${m.id}:${m.dimensions ?? 'none'}`);
+            if (m.retiresAt != null && !ISO_DATE_RE.test(m.retiresAt)) problems.push(`bad_retires_at:${m.id}`);
         }
     }
     // Jueces independientes (§3): el juez del ensayo no encabeza ninguna cadena que evalúa.

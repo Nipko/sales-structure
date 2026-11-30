@@ -2,7 +2,9 @@ import {
     addableModels,
     apiKeyField,
     blendedPer1k,
+    daysPreset,
     defaultParamProfile,
+    defaultPriceSchedule,
     fitParamProfile,
     latestMeasurements,
     modelUses,
@@ -110,6 +112,13 @@ describe("LLM catalogue draft helpers", () => {
             stalePrices: [{ model: "a", priceCheckedAt: null, days: null }, { model: "b", priceCheckedAt: "2026-10-01", days: 65 }],
             retiring: [{ model: "b", retiresAt: "2027-01-01", days: 27 }],
         })).toBe(4);
+    });
+
+    it("recognises the day presets of a peak window", () => {
+        expect(daysPreset([5, 1, 3, 2, 4])).toBe("weekdays");
+        expect(daysPreset([1, 2, 3, 4, 5, 6, 7])).toBe("everyDay");
+        expect(daysPreset([6, 7])).toBe("custom");
+        expect(defaultPriceSchedule()).toEqual({ offPeakMultiplier: 0.5, peakUtc: [{ days: [1, 2, 3, 4, 5], from: "01:00", to: "04:00" }] });
     });
 
     it("computes the age of a price check and rejects a malformed date", () => {

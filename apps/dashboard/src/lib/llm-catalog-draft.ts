@@ -99,6 +99,29 @@ export interface TranscriptionParamProfile {
     languageParam: (typeof TRANSCRIPTION_LANGUAGE_PARAMS)[number];
 }
 
+/**
+ * Time-of-day pricing. The model's prices are the peak ones; outside the peak
+ * windows (UTC, 1 = Monday … 7 = Sunday) they are multiplied by `offPeakMultiplier`.
+ */
+export interface PriceSchedule {
+    offPeakMultiplier: number;
+    peakUtc: Array<{ days: number[]; from: string; to: string }>;
+}
+
+export const WEEKDAYS = [1, 2, 3, 4, 5];
+export const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
+
+/** Which preset a window's days match: Monday–Friday, every day, or neither. */
+export function daysPreset(days: readonly number[]): "weekdays" | "everyDay" | "custom" {
+    const sorted = [...new Set(days)].sort((a, b) => a - b).join(",");
+    return sorted === WEEKDAYS.join(",") ? "weekdays" : sorted === EVERY_DAY.join(",") ? "everyDay" : "custom";
+}
+
+/** A schedule to start from: half price outside one weekday window. */
+export function defaultPriceSchedule(): PriceSchedule {
+    return { offPeakMultiplier: 0.5, peakUtc: [{ days: [...WEEKDAYS], from: "01:00", to: "04:00" }] };
+}
+
 export interface CatalogModel {
     id: string;
     provider: string;
@@ -110,6 +133,7 @@ export interface CatalogModel {
     costCacheWritePer1k?: number;
     maxContextTokens: number;
     supportsTools: boolean;
+    priceSchedule?: PriceSchedule;
     /** Declared request profile. Absent: the API uses the one of the model's family. */
     params?: ModelParamProfile;
     priceSourceUrl?: string;

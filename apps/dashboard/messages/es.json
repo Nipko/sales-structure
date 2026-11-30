@@ -16385,11 +16385,12 @@
         "uses": "Se usa en",
         "retired": "Retirado",
         "params": "Parámetros de llamada",
-        "retiresAt": "Se retira"
+        "retiresAt": "Se retira",
+        "schedule": "Tarifa por horario"
       },
       "sourceLink": "Ver fuente",
       "stalePrice": "Revisado hace {days} días",
-      "priceNote": "Precios en USD por millón de tokens, tomados de la página oficial del proveedor."
+      "priceNote": "Precios en USD por millón de tokens, tomados de la página oficial del proveedor. Con tarifa por horario, son los de hora pico."
     },
     "tiers": {
       "tier_1_premium": "Premium",
@@ -16587,6 +16588,21 @@
         "needsProfile": "hay que declarar sus parámetros",
         "knownFamily": "familia conocida",
         "omitted": "Y {count} más que no se muestran."
+      }
+    },
+    "schedule": {
+      "enable": "Más barato fuera de hora pico",
+      "multiplier": "Factor fuera de pico",
+      "peakTitle": "Horas pico (UTC)",
+      "daysLabel": "Días",
+      "from": "Desde",
+      "to": "Hasta",
+      "addWindow": "Agregar ventana",
+      "summary": "×{multiplier} fuera de hora pico",
+      "window": "Pico: {days} {from}–{to} UTC",
+      "days": {
+        "weekdays": "Lun–vie",
+        "everyDay": "Todos"
       }
     }
   }

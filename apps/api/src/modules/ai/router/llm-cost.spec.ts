@@ -1,7 +1,8 @@
 import {
-    splitPromptTokens, usageCostUsd, usageFromAnthropic, usageFromGemini, usageFromOpenAICompatible,
+    isPeakAt, priceScheduleProblems, ratesAt, splitPromptTokens, usageCostUsd, usageFromAnthropic, usageFromGemini, usageFromOpenAICompatible,
+    type PriceSchedule,
 } from './llm-cost';
-import { activeLlmCatalog } from './llm-catalog';
+import { activeLlmCatalog, catalogContent, catalogIntegrityProblems, parseLlmCatalogSnapshot, SEED_LLM_CATALOG } from './llm-catalog';
 import { LLMRouterService } from './llm-router.service';
 import { modelCostMicro } from './llm-spend-guard.service';
 import { callCostUsd } from '../../conversations/agent-turn-session';
@@ -132,5 +133,73 @@ describe('Caché de prompts en el costo LLM (ADR-0027)', () => {
             ['incrby', expect.stringMatching(/^llm:cost:tenant-1:/), 10],
             ['incrby', expect.stringMatching(/:openai:tokens_cached$/), 100_000],
         ]));
+    });
+});
+
+describe('Tarifa por horario (ADR-0030, paso 6)', () => {
+    const schedule: PriceSchedule = { offPeakMultiplier: 0.5, peakUtc: [{ days: [1, 2, 3, 4, 5], from: '01:00', to: '04:00' }, { days: [1, 2, 3, 4, 5], from: '06:00', to: '10:00' }] };
+    // 2026-12-07 es lunes; 2026-12-05, sábado.
+    const at = (iso: string) => new Date(iso);
+
+    it('la hora pico es la ventana declarada, en UTC, con el final excluido', () => {
+        expect(isPeakAt(schedule, at('2026-12-07T01:00:00Z'))).toBe(true);
+        expect(isPeakAt(schedule, at('2026-12-07T03:59:59Z'))).toBe(true);
+        expect(isPeakAt(schedule, at('2026-12-07T04:00:00Z'))).toBe(false);
+        expect(isPeakAt(schedule, at('2026-12-07T09:30:00Z'))).toBe(true);
+        expect(isPeakAt(schedule, at('2026-12-07T15:00:00Z'))).toBe(false);
+        // Sábado y domingo no tienen hora pico.
+        expect(isPeakAt(schedule, at('2026-12-05T02:00:00Z'))).toBe(false);
+        expect(isPeakAt(schedule, at('2026-12-06T08:00:00Z'))).toBe(false);
+        // Las 20:00 de un domingo en Bogotá son la 01:00 UTC del lunes: pico.
+        expect(isPeakAt(schedule, at('2026-12-06T20:00:00-05:00'))).toBe(true);
+    });
+
+    it('fuera de pico escala todas las tarifas; en pico o sin horario las deja igual', () => {
+        const deepseek = model('deepseek-flash');
+        expect(deepseek.priceSchedule).toEqual(schedule);
+        expect(ratesAt(deepseek, at('2026-12-07T02:00:00Z'))).toBe(deepseek);
+        const offPeak = ratesAt(deepseek, at('2026-12-07T15:00:00Z'));
+        expect(offPeak.costInPer1k).toBeCloseTo(0.00015, 12);
+        expect(offPeak.costOutPer1k).toBeCloseTo(0.0006, 12);
+        expect(offPeak.costCachedInPer1k).toBeCloseTo(0.000003, 12);
+        expect(offPeak.id).toBe('deepseek-flash');
+        const luna = model('gpt-6-luna');
+        expect(ratesAt(luna, at('2026-12-07T15:00:00Z'))).toBe(luna);
+    });
+
+    it('la misma llamada cuesta la mitad fuera de pico, en el contador y en el libro', () => {
+        const deepseek = model('deepseek-flash');
+        const usage = { promptTokens: 10_000, completionTokens: 1_000, totalTokens: 11_000, cachedPromptTokens: 6_000 };
+        const peak = usageCostUsd(ratesAt(deepseek, at('2026-12-07T08:00:00Z')), usage);
+        const offPeak = usageCostUsd(ratesAt(deepseek, at('2026-12-07T18:00:00Z')), usage);
+        expect(peak).toBeCloseTo(4 * 0.0003 + 6 * 0.000006 + 1 * 0.0012, 12);
+        expect(offPeak).toBeCloseTo(peak / 2, 12);
+        const microPeak = modelCostMicro(ratesAt(deepseek, at('2026-12-07T08:00:00Z')), 10_000, 1_000, 6_000);
+        const microOff = modelCostMicro(ratesAt(deepseek, at('2026-12-07T18:00:00Z')), 10_000, 1_000, 6_000);
+        expect(microPeak).toBe(2436);
+        expect(microOff).toBe(1218);
+        // Lo que se reserva antes de llamar no mira el horario: siempre hora pico.
+        expect(modelCostMicro(deepseek, 10_000, 1_000, 6_000)).toBe(microPeak);
+    });
+
+    it('una tarifa mal formada se rechaza y nunca da descuento', () => {
+        expect(priceScheduleProblems(schedule)).toEqual([]);
+        expect(priceScheduleProblems({ offPeakMultiplier: 1.5, peakUtc: [{ days: [0, 8], from: '10:00', to: '09:00' }] }))
+            .toEqual(['off_peak_multiplier', 'window_days:0', 'window_hours:0']);
+        expect(priceScheduleProblems({ offPeakMultiplier: 0.5, peakUtc: [] })).toEqual(['peak_windows_missing']);
+        expect(priceScheduleProblems(null)).toEqual(['not_object']);
+        const broken = { ...model('deepseek-flash'), priceSchedule: { offPeakMultiplier: 0, peakUtc: [{ days: [1], from: '25:00', to: '26:00' }] } };
+        expect(ratesAt(broken, at('2026-12-07T15:00:00Z'))).toBe(broken);
+    });
+
+    it('el catálogo guarda la tarifa por horario y bloquea una inválida', () => {
+        const stored = parseLlmCatalogSnapshot(catalogContent(SEED_LLM_CATALOG), '5').snapshot!;
+        expect(stored.models.find(m => m.id === 'deepseek-flash')!.priceSchedule).toEqual(schedule);
+        expect(catalogIntegrityProblems(stored)).toEqual([]);
+        const draft: any = catalogContent(SEED_LLM_CATALOG);
+        draft.models.find((m: any) => m.id === 'deepseek-flash').priceSchedule = { offPeakMultiplier: 2, peakUtc: [{ days: [1], from: '01:00', to: '04:00' }] };
+        expect(catalogIntegrityProblems(parseLlmCatalogSnapshot(draft, '6').snapshot!)).toEqual(['invalid_price_schedule:deepseek-flash:off_peak_multiplier']);
+        draft.models.find((m: any) => m.id === 'deepseek-flash').priceSchedule = { offPeakMultiplier: 0.5, peakUtc: 'siempre' };
+        expect(parseLlmCatalogSnapshot(draft, '7').problems).toContain('model_bad_priceSchedule:deepseek-flash');
     });
 });

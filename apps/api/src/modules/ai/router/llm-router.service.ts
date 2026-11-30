@@ -11,7 +11,7 @@ import {
     ACCOUNT_FAILURE_BREAKER_SEC, LlmProviderHealthService, llmBreakerOpenKey,
 } from '../health/llm-provider-health.service';
 import { LlmKeyService } from '../../settings/llm-key.service';
-import { splitPromptTokens, usageCostUsd } from './llm-cost';
+import { ratesAt, splitPromptTokens, usageCostUsd } from './llm-cost';
 import type { ServiceExecutionContext } from '../../../common/types/execution-context';
 import {
     operationalUsageAccountingEnabled,
@@ -739,7 +739,8 @@ export class LLMRouterService {
         // Cost in centi-USD (USD * 10000) so we can use integer INCRBY.
         // Fresh input, cached input and output each have their own rate
         // (ADR-0027): the cached share used to be billed at full price.
-        const costUsd = usageCostUsd(modelConfig, usage);
+        // Con la tarifa de este momento: un modelo con tarifa por horario cuesta menos fuera de hora pico.
+        const costUsd = usageCostUsd(ratesAt(modelConfig), usage);
         const costCentiUsd = Math.round(costUsd * 10000);
 
         const ttl = 90 * 24 * 3600;

@@ -16381,7 +16381,8 @@
         "checked": "Preço revisado",
         "measured": "Última medição",
         "uses": "Usado em",
-        "retired": "Retirado"
+        "retired": "Retirado",
+        "params": "Parâmetros da chamada"
       },
       "sourceLink": "Ver fonte",
       "stalePrice": "Revisado há {days} dias",
@@ -16487,7 +16488,7 @@
         "title": "Transcrição de áudio",
         "hint": "Converte em texto as notas de voz do cliente.",
         "price": "USD por minuto",
-        "note": "Só são aceitos modelos cuja chamada já foi testada no serviço de áudio. Um novo exige uma mudança de código."
+        "note": "Um modelo de áudio novo é adicionado aqui declarando seus parâmetros. Ao validar é feita uma transcrição real de teste; se a API os rejeitar, não pode ser publicado."
       },
       "embedding": {
         "title": "Embeddings",
@@ -16502,6 +16503,29 @@
         "price": "USD por imagem",
         "missing": "Falta",
         "note": "Cada modelo das funções de imagens precisa deste dado para poder publicar."
+      }
+    },
+    "params": {
+      "auto": "Automático (conforme a família)",
+      "custom": "Declarado",
+      "maxTokens": "Campo do limite de saída",
+      "reasoningLabel": "Raciocínio mínimo",
+      "sampling": "Aceita temperatura",
+      "noSampling": "Não aceita temperatura",
+      "responseFormat": "Formato da resposta",
+      "languageLabel": "Como o idioma é enviado",
+      "reasoning": {
+        "none": "Não enviar nada",
+        "effort_none": "reasoning_effort: none",
+        "thinking_disabled": "thinking: disabled",
+        "thinking_between_tools": "thinking: between_tools",
+        "thinking_level_minimal": "thinkingLevel: minimal",
+        "thinking_budget_zero": "thinkingBudget: 0"
+      },
+      "language": {
+        "language": "Um código (language)",
+        "languages": "Lista de códigos (languages)",
+        "none": "Não enviar idioma"
       }
     }
   }

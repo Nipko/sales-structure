@@ -1,6 +1,8 @@
 import {
     addableModels,
     blendedPer1k,
+    defaultParamProfile,
+    fitParamProfile,
     latestMeasurements,
     modelUses,
     moveItem,
@@ -64,6 +66,17 @@ describe("LLM catalogue draft helpers", () => {
         expect(parseAmount(" ")).toBeUndefined();
         expect(parseAmount("-2")).toBeUndefined();
         expect(parseAmount("x")).toBeUndefined();
+    });
+
+    it("offers only request profiles the provider's adapter can send", () => {
+        expect(defaultParamProfile("openai")).toEqual({ reasoning: "none", sampling: true, maxTokensParam: "max_tokens" });
+        expect(defaultParamProfile("anthropic")).toEqual({ reasoning: "none", sampling: true });
+        expect(defaultParamProfile("google")).toEqual({ reasoning: "thinking_level_minimal", sampling: true });
+        // Moving a model from OpenAI to Anthropic drops the output-cap field and keeps what still applies.
+        expect(fitParamProfile("anthropic", { maxTokensParam: "max_completion_tokens", reasoning: "effort_none", sampling: false }))
+            .toEqual({ reasoning: "none", sampling: false });
+        expect(fitParamProfile("xai", { maxTokensParam: "max_completion_tokens", reasoning: "effort_none", sampling: false }))
+            .toEqual({ reasoning: "effort_none", sampling: true, maxTokensParam: "max_tokens" });
     });
 
     it("computes the age of a price check and rejects a malformed date", () => {

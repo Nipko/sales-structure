@@ -14,7 +14,9 @@ import {
     CATALOG_ROLES,
     CATALOG_TASKS,
     CATALOG_TIERS,
+    defaultParamProfile,
     emptyModel,
+    fitParamProfile,
     latestMeasurements,
     MEDIA_KINDS,
     modelUses,
@@ -24,7 +26,10 @@ import {
     perMillion,
     PRICE_STALE_DAYS,
     priceAgeDays,
+    PROVIDER_PARAM_OPTIONS,
     sameContent,
+    TRANSCRIPTION_LANGUAGE_PARAMS,
+    TRANSCRIPTION_RESPONSE_FORMATS,
     visionModels,
     type CatalogContent,
     type CatalogListKind,
@@ -34,6 +39,9 @@ import {
     type MediaKind,
     type CatalogValidation,
     type CatalogVersionSummary,
+    type MaxTokensParam,
+    type ReasoningControl,
+    type TranscriptionParamProfile,
 } from "@/lib/llm-catalog-draft";
 
 type TabId = "models" | "routing" | "media" | "history" | "measurements";
@@ -189,6 +197,8 @@ function AICatalogContent() {
             const models = prev.models.map((model, i) => {
                 if (i !== index) return model;
                 const next = { ...model, ...patch };
+                if (next.params) next.params = fitParamProfile(next.provider, next.params);
+                else delete next.params;
                 for (const key of ["costCachedInPer1k", "costCacheWritePer1k", "priceSourceUrl", "priceCheckedAt"] as const) {
                     if (next[key] === undefined || next[key] === "") delete next[key];
                 }
@@ -230,10 +240,14 @@ function AICatalogContent() {
                 for (const key of ["costPerMinuteUsd", "costPer1kTokens", "priceSourceUrl", "priceCheckedAt"] as const) {
                     if (next[key] === undefined || next[key] === "") delete next[key];
                 }
+                if (!next.params) delete next.params;
                 return next;
             });
             return { ...prev, media: { ...prev.media, [kind]: list } };
         });
+
+    const setTranscription = (change: (list: CatalogMediaModel[]) => CatalogMediaModel[]) =>
+        setWorking(prev => (prev ? { ...prev, media: { ...prev.media, transcription: change(prev.media.transcription) } } : prev));
 
     const setImageCost = (modelId: string, value: string) =>
         setWorking(prev => {
@@ -332,10 +346,10 @@ function AICatalogContent() {
 
             {tab === "models" && (
                 <div className={cn(cardClass, "overflow-x-auto")}>
-                    <table className="w-full min-w-[1100px] text-left text-xs">
+                    <table className="w-full min-w-[1280px] text-left text-xs">
                         <thead className="border-b border-neutral-200 text-[11px] uppercase tracking-wide text-neutral-500 dark:border-neutral-800">
                             <tr>
-                                {["model", "provider", "tier", "priceIn", "priceCached", "priceCacheWrite", "priceOut", "context", "tools", "source", "checked", "measured", "uses", "retired"].map(column => (
+                                {["model", "provider", "tier", "priceIn", "priceCached", "priceCacheWrite", "priceOut", "context", "tools", "params", "source", "checked", "measured", "uses", "retired"].map(column => (
                                     <th key={column} className="px-3 py-2 font-medium">{t(`models.columns.${column}`)}</th>
                                 ))}
                                 {editing && <th className="px-3 py-2" />}
@@ -382,6 +396,9 @@ function AICatalogContent() {
                                         </td>
                                         <td className="px-3 py-2">
                                             <input type="checkbox" checked={model.supportsTools} disabled={!editing} onChange={e => patchModel(index, { supportsTools: e.target.checked })} aria-label={t("models.columns.tools")} />
+                                        </td>
+                                        <td className="px-3 py-2">
+                                            <ParamProfileCell model={model} editing={editing} onChange={params => patchModel(index, { params })} />
                                         </td>
                                         <td className="px-3 py-2">
                                             {editing
@@ -473,8 +490,10 @@ function AICatalogContent() {
                                             <th className="px-3 py-2 font-medium">{t("models.columns.provider")}</th>
                                             <th className="px-3 py-2 font-medium">{t(`media.${kind}.price`)}</th>
                                             {kind === "embedding" && <th className="px-3 py-2 font-medium">{t("media.embedding.dimensions")}</th>}
+                                            {kind === "transcription" && <th className="px-3 py-2 font-medium">{t("models.columns.params")}</th>}
                                             <th className="px-3 py-2 font-medium">{t("models.columns.source")}</th>
                                             <th className="px-3 py-2 font-medium">{t("models.columns.checked")}</th>
+                                            {kind === "transcription" && editing && <th className="px-3 py-2" />}
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -483,9 +502,11 @@ function AICatalogContent() {
                                             // Audio is priced per minute; embeddings per million tokens (stored per 1k).
                                             const price = kind === "transcription" ? model.costPerMinuteUsd : perMillion(model.costPer1kTokens);
                                             return (
-                                                <tr key={model.id} className="border-b border-neutral-100 align-top dark:border-neutral-800/60">
+                                                <tr key={index} className="border-b border-neutral-100 align-top dark:border-neutral-800/60">
                                                     <td className="px-3 py-2">
-                                                        <span className="font-mono font-semibold text-neutral-900 dark:text-neutral-100">{model.id}</span>
+                                                        {editing && kind === "transcription" && !active?.media.transcription.some(m => m.id === model.id)
+                                                            ? <input className={cn(inputClass, "w-44 font-mono")} value={model.id} onChange={e => patchMedia(kind, index, { id: e.target.value.trim() })} aria-label={t("models.columns.model")} />
+                                                            : <span className="font-mono font-semibold text-neutral-900 dark:text-neutral-100">{model.id}</span>}
                                                         {index === 0 && <span className="ml-2 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">{t("media.inUse")}</span>}
                                                     </td>
                                                     <td className="px-3 py-2">{model.provider}</td>
@@ -498,6 +519,11 @@ function AICatalogContent() {
                                                             : price == null ? "—" : `$${price}`}
                                                     </td>
                                                     {kind === "embedding" && <td className="px-3 py-2 tabular-nums">{model.dimensions ?? "—"}</td>}
+                                                    {kind === "transcription" && (
+                                                        <td className="px-3 py-2">
+                                                            <TranscriptionProfileCell params={model.params} editing={editing} onChange={params => patchMedia(kind, index, { params })} />
+                                                        </td>
+                                                    )}
                                                     <td className="px-3 py-2">
                                                         {editing
                                                             ? <input className={cn(inputClass, "w-56")} value={model.priceSourceUrl ?? ""} onChange={e => patchMedia(kind, index, { priceSourceUrl: e.target.value.trim() })} placeholder="https://" aria-label={t("models.columns.source")} />
@@ -513,12 +539,25 @@ function AICatalogContent() {
                                                             <span className="mt-1 block text-[11px] font-medium text-amber-600 dark:text-amber-400">{t("models.stalePrice", { days: age })}</span>
                                                         )}
                                                     </td>
+                                                    {kind === "transcription" && editing && (
+                                                        <td className="whitespace-nowrap px-3 py-2">
+                                                            <button className={iconButton} disabled={index === 0} onClick={() => setTranscription(list => moveItem(list, index, -1))} aria-label={t("routing.moveUp", { model: model.id })}><ArrowUp size={13} /></button>
+                                                            <button className={iconButton} disabled={shown.media.transcription.length < 2} onClick={() => setTranscription(list => list.filter((_, i) => i !== index))} aria-label={t("routing.removeFrom", { model: model.id })}><Trash2 size={13} /></button>
+                                                        </td>
+                                                    )}
                                                 </tr>
                                             );
                                         })}
                                     </tbody>
                                 </table>
-                                <p className="px-3 py-3 text-[11px] text-neutral-500 dark:text-neutral-400">{t(`media.${kind}.note`)}</p>
+                                <div className="flex items-center justify-between gap-3 px-3 py-3">
+                                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400">{t(`media.${kind}.note`)}</p>
+                                    {kind === "transcription" && editing && (
+                                        <button className={secondaryButton} onClick={() => setTranscription(list => [...list, { id: "", provider: "openai", params: { responseFormat: "json", languageParam: "language" } }])}>
+                                            <Plus size={14} />{t("actions.addModel")}
+                                        </button>
+                                    )}
+                                </div>
                             </div>
                         </section>
                     ))}
@@ -626,6 +665,89 @@ function AICatalogContent() {
                     </table>
                     <p className="px-3 py-3 text-[11px] text-neutral-500 dark:text-neutral-400">{t("measurements.note")}</p>
                 </div>
+            )}
+        </div>
+    );
+}
+
+/** The request profile of a chat model: the family's (automatic) or a declared one. */
+function ParamProfileCell({ model, editing, onChange }: { model: CatalogModel; editing: boolean; onChange: (params: CatalogModel["params"]) => void }) {
+    const t = useTranslations("aiCatalog");
+    const options = PROVIDER_PARAM_OPTIONS[model.provider];
+    const params = model.params;
+    if (!editing) {
+        if (!params) return <span className="text-neutral-500 dark:text-neutral-400">{t("params.auto")}</span>;
+        return (
+            <span className="block space-y-0.5">
+                <span className="block font-medium">{t("params.custom")}</span>
+                {params.maxTokensParam && <span className="block font-mono text-[11px] text-neutral-500">{params.maxTokensParam}</span>}
+                <span className="block text-[11px] text-neutral-500">{t(`params.reasoning.${params.reasoning}`)}</span>
+                {!params.sampling && <span className="block text-[11px] text-neutral-500">{t("params.noSampling")}</span>}
+            </span>
+        );
+    }
+    return (
+        <div className="w-44 space-y-1">
+            <select className={inputClass} value={params ? "custom" : "auto"} aria-label={`${model.id} ${t("models.columns.params")}`}
+                onChange={e => onChange(e.target.value === "custom" ? defaultParamProfile(model.provider) : undefined)}>
+                <option value="auto">{t("params.auto")}</option>
+                <option value="custom">{t("params.custom")}</option>
+            </select>
+            {params && options && (
+                <>
+                    {options.maxTokensParam.length > 0 && (
+                        <select className={inputClass} value={params.maxTokensParam ?? options.maxTokensParam[0]} aria-label={t("params.maxTokens")}
+                            onChange={e => onChange({ ...params, maxTokensParam: e.target.value as MaxTokensParam })}>
+                            {options.maxTokensParam.map(option => <option key={option} value={option}>{option}</option>)}
+                        </select>
+                    )}
+                    <select className={inputClass} value={params.reasoning} aria-label={t("params.reasoningLabel")}
+                        onChange={e => onChange({ ...params, reasoning: e.target.value as ReasoningControl })}>
+                        {options.reasoning.map(option => <option key={option} value={option}>{t(`params.reasoning.${option}`)}</option>)}
+                    </select>
+                    {!options.samplingFixed && (
+                        <label className="flex items-center gap-1.5 text-[11px] text-neutral-600 dark:text-neutral-300">
+                            <input type="checkbox" checked={params.sampling} onChange={e => onChange({ ...params, sampling: e.target.checked })} />
+                            {t("params.sampling")}
+                        </label>
+                    )}
+                </>
+            )}
+        </div>
+    );
+}
+
+/** The request profile of an audio model: the verified whisper-1 request (automatic) or a declared one. */
+function TranscriptionProfileCell({ params, editing, onChange }: { params: TranscriptionParamProfile | undefined; editing: boolean; onChange: (params: TranscriptionParamProfile | undefined) => void }) {
+    const t = useTranslations("aiCatalog");
+    if (!editing) {
+        if (!params) return <span className="text-neutral-500 dark:text-neutral-400">{t("params.auto")}</span>;
+        return (
+            <span className="block space-y-0.5">
+                <span className="block font-medium">{t("params.custom")}</span>
+                <span className="block font-mono text-[11px] text-neutral-500">{params.responseFormat}</span>
+                <span className="block text-[11px] text-neutral-500">{t(`params.language.${params.languageParam}`)}</span>
+            </span>
+        );
+    }
+    return (
+        <div className="w-44 space-y-1">
+            <select className={inputClass} value={params ? "custom" : "auto"} aria-label={t("models.columns.params")}
+                onChange={e => onChange(e.target.value === "custom" ? { responseFormat: "json", languageParam: "language" } : undefined)}>
+                <option value="auto">{t("params.auto")}</option>
+                <option value="custom">{t("params.custom")}</option>
+            </select>
+            {params && (
+                <>
+                    <select className={inputClass} value={params.responseFormat} aria-label={t("params.responseFormat")}
+                        onChange={e => onChange({ ...params, responseFormat: e.target.value as TranscriptionParamProfile["responseFormat"] })}>
+                        {TRANSCRIPTION_RESPONSE_FORMATS.map(option => <option key={option} value={option}>{option}</option>)}
+                    </select>
+                    <select className={inputClass} value={params.languageParam} aria-label={t("params.languageLabel")}
+                        onChange={e => onChange({ ...params, languageParam: e.target.value as TranscriptionParamProfile["languageParam"] })}>
+                        {TRANSCRIPTION_LANGUAGE_PARAMS.map(option => <option key={option} value={option}>{t(`params.language.${option}`)}</option>)}
+                    </select>
+                </>
             )}
         </div>
     );

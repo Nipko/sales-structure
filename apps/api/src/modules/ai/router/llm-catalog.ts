@@ -10,7 +10,8 @@
  * cambia el catálogo de un entorno que tiene versiones.
  */
 import type { ModelTier } from '@parallext/shared';
-import { modelFamily } from '../providers/model-request-params';
+import { transcriptionProfileProblems, type TranscriptionParamProfile } from '../providers/transcription-request';
+import { modelFamily, paramProfileProblems, setParamProfileLookup, type ModelParamProfile } from '../providers/model-request-params';
 
 /**
  * Tiers que pueden encabezar `tool_calling` (ADR-0028/0029). Es una regla de
@@ -52,6 +53,11 @@ export interface ModelConfig {
     costCacheWritePer1k?: number;
     maxContextTokens: number;
     supportsTools: boolean;
+    /**
+     * Perfil de parámetros declarado (tope de salida, razonamiento mínimo, muestreo). Sin él rige el
+     * de la familia. Es lo que deja dar de alta un modelo de una familia que el código no conoce.
+     */
+    params?: ModelParamProfile;
     /** Página oficial de precios de donde salen las tarifas. Publicar la exige (ADR-0030 §4). */
     priceSourceUrl?: string;
     /** Fecha ISO (AAAA-MM-DD) en que se verificaron las tarifas. Publicar la exige. */
@@ -205,6 +211,11 @@ export interface MediaModelConfig {
     costPer1kTokens?: number;
     /** Embeddings: dimensiones del vector. */
     dimensions?: number;
+    /**
+     * Transcripción: perfil de la llamada (formato de respuesta y cómo va el idioma). Sin él rige el de
+     * `whisper-1`. Es lo que deja dar de alta un modelo de audio que el código no conoce.
+     */
+    params?: TranscriptionParamProfile;
     priceSourceUrl?: string;
     priceCheckedAt?: string;
 }
@@ -217,6 +228,9 @@ export interface CatalogMedia {
     /** USD por imagen descrita, por id de modelo de los roles de visión. */
     imageCostUsd: Record<string, number>;
 }
+
+/** Proveedores con los que `audio-transcription.service` sabe hablar. */
+export const TRANSCRIPTION_PROVIDERS: readonly string[] = ['openai'];
 
 /** Dimensiones de la columna `knowledge_embeddings.embedding` (pgvector). */
 export const EMBEDDING_DIMENSIONS = 1536;
@@ -281,6 +295,10 @@ function canonicalModel(m: ModelConfig): ModelConfig {
     };
     if (m.costCachedInPer1k != null) out.costCachedInPer1k = m.costCachedInPer1k;
     if (m.costCacheWritePer1k != null) out.costCacheWritePer1k = m.costCacheWritePer1k;
+    if (m.params) {
+        out.params = { reasoning: m.params.reasoning, sampling: m.params.sampling };
+        if (m.params.maxTokensParam != null) out.params.maxTokensParam = m.params.maxTokensParam;
+    }
     if (m.priceSourceUrl) out.priceSourceUrl = m.priceSourceUrl;
     if (m.priceCheckedAt) out.priceCheckedAt = m.priceCheckedAt;
     if (m.retired) out.retired = true;
@@ -292,6 +310,7 @@ function canonicalMediaModel(m: MediaModelConfig): MediaModelConfig {
     if (m.costPerMinuteUsd != null) out.costPerMinuteUsd = m.costPerMinuteUsd;
     if (m.costPer1kTokens != null) out.costPer1kTokens = m.costPer1kTokens;
     if (m.dimensions != null) out.dimensions = m.dimensions;
+    if (m.params) out.params = { responseFormat: m.params.responseFormat, languageParam: m.params.languageParam };
     if (m.priceSourceUrl) out.priceSourceUrl = m.priceSourceUrl;
     if (m.priceCheckedAt) out.priceCheckedAt = m.priceCheckedAt;
     return out;
@@ -325,6 +344,9 @@ export const SEED_LLM_CATALOG: LlmCatalogSnapshot = freezeSnapshot('seed', {
 });
 
 let activeCatalog: LlmCatalogSnapshot = SEED_LLM_CATALOG;
+
+// Los adaptadores preguntan por el perfil con el id del modelo: sale de la versión que rige.
+setParamProfileLookup(id => activeCatalog.models.find(m => m.id === id)?.params);
 
 /** La versión del catálogo que rige ahora. Toda lectura del catálogo pasa por aquí. */
 export function activeLlmCatalog(): LlmCatalogSnapshot {
@@ -379,6 +401,7 @@ export function parseLlmCatalogSnapshot(raw: unknown, version: string): { snapsh
         if (m.priceSourceUrl != null && typeof m.priceSourceUrl !== 'string') problems.push(`model_bad_priceSourceUrl:${where}`);
         if (m.priceCheckedAt != null && typeof m.priceCheckedAt !== 'string') problems.push(`model_bad_priceCheckedAt:${where}`);
         if (m.retired != null && typeof m.retired !== 'boolean') problems.push(`model_bad_retired:${where}`);
+        if (m.params != null && (typeof m.params !== 'object' || Array.isArray(m.params))) problems.push(`model_bad_params:${where}`);
         models.push(m as ModelConfig);
     }
     const lists = (value: any, keys: readonly string[], kind: 'chain' | 'role'): Record<string, string[]> => {
@@ -424,6 +447,7 @@ function parseMedia(raw: any, models: readonly ModelConfig[], problems: string[]
             for (const f of ['costPerMinuteUsd', 'costPer1kTokens', 'dimensions'] as const) {
                 if (m[f] != null && (typeof m[f] !== 'number' || !Number.isFinite(m[f]) || m[f] < 0)) problems.push(`media_model_bad_${f}:${where}`);
             }
+            if (m.params != null && (typeof m.params !== 'object' || Array.isArray(m.params))) problems.push(`media_model_bad_params:${where}`);
             if (m.priceSourceUrl != null && typeof m.priceSourceUrl !== 'string') problems.push(`media_model_bad_priceSourceUrl:${where}`);
             if (m.priceCheckedAt != null && typeof m.priceCheckedAt !== 'string') problems.push(`media_model_bad_priceCheckedAt:${where}`);
             out[kind].push(m as MediaModelConfig);
@@ -503,7 +527,9 @@ export function catalogIntegrityProblems(catalog: LlmCatalogSnapshot): string[] 
         if (m.costCachedInPer1k == null) problems.push(`missing_cache_price:${m.id}`);
         // Un retirado ya no recibe llamadas: su familia puede haber salido del código.
         if (m.retired) continue;
-        if (modelFamily(m.provider, m.id) === 'unknown') problems.push(`unknown_family:${m.provider}:${m.id}`);
+        // Una familia desconocida entra si declara su perfil: la llamada real de la validación lo comprueba.
+        if (m.params) for (const problem of paramProfileProblems(m.provider, m.params)) problems.push(`invalid_param_profile:${m.id}:${problem}`);
+        else if (modelFamily(m.provider, m.id) === 'unknown') problems.push(`unknown_family:${m.provider}:${m.id}`);
         if (!/^https:\/\/\S+$/.test(m.priceSourceUrl ?? '')) problems.push(`missing_price_source:${m.id}`);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(m.priceCheckedAt ?? '')) problems.push(`missing_price_checked_at:${m.id}`);
     }
@@ -546,7 +572,13 @@ export function catalogIntegrityProblems(catalog: LlmCatalogSnapshot): string[] 
         if (!list.length) problems.push(`empty_media:${kind}`);
         if (new Set(list.map(m => m.id)).size !== list.length) problems.push(`duplicate_media_model:${kind}`);
         for (const m of list) {
-            if (!isKnownMediaModel(kind, m.provider, m.id)) problems.push(`unknown_media_model:${kind}:${m.provider}:${m.id}`);
+            // Audio: un modelo que el código no conoce entra si declara su perfil y su proveedor tiene cliente
+            // de audio; la transcripción real de la validación lo comprueba. Embeddings no tiene esa salida.
+            if (kind === 'transcription' && m.params) {
+                if (!TRANSCRIPTION_PROVIDERS.includes(m.provider)) problems.push(`transcription_unsupported_provider:${m.provider}:${m.id}`);
+                for (const problem of transcriptionProfileProblems(m.params)) problems.push(`invalid_media_profile:${m.id}:${problem}`);
+            } else if (kind === 'embedding' && m.params) problems.push(`invalid_media_profile:${m.id}:not_applicable`);
+            else if (!isKnownMediaModel(kind, m.provider, m.id)) problems.push(`unknown_media_model:${kind}:${m.provider}:${m.id}`);
             const price = kind === 'transcription' ? m.costPerMinuteUsd : m.costPer1kTokens;
             if (!(typeof price === 'number' && price > 0)) problems.push(`missing_media_price:${kind}:${m.id}`);
             if (!/^https:\/\/\S+$/.test(m.priceSourceUrl ?? '')) problems.push(`missing_price_source:${m.id}`);

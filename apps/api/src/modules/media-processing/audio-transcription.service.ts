@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import OpenAI, { toFile } from 'openai';
 import { LlmKeyService } from '../settings/llm-key.service';
 import { transcriptionModel } from '../ai/router/llm-catalog';
+import { transcriptionRequestParams } from '../ai/providers/transcription-request';
 import { wholeCentsUsd } from './media-cost';
 
 export interface TranscriptionResult {
@@ -49,14 +50,11 @@ export class AudioTranscriptionService {
         const ext = this.mimeToExtension(mimeType);
         const file = await toFile(buffer, `audio.${ext}`, { type: mimeType });
 
-        // Model and price per minute come from the LLM catalogue (ADR-0030).
-        const { id: model, costPerMinuteUsd = 0 } = transcriptionModel();
-        const response = await openai.audio.transcriptions.create({
-            model,
-            file,
-            language: language ? language.slice(0, 2) : undefined,
-            response_format: 'verbose_json',
-        });
+        // Model, price per minute and request shape come from the LLM catalogue (ADR-0030).
+        const { id: model, costPerMinuteUsd = 0, params } = transcriptionModel();
+        const response: any = await openai.audio.transcriptions.create(
+            { file, ...transcriptionRequestParams(model, params, language) } as any,
+        );
 
         const actualDuration = (response as any).duration || estimatedDurationSec;
         const costUsd = (actualDuration / 60) * costPerMinuteUsd;

@@ -16381,7 +16381,8 @@
         "checked": "Price checked",
         "measured": "Latest measurement",
         "uses": "Used in",
-        "retired": "Retired"
+        "retired": "Retired",
+        "params": "Request parameters"
       },
       "sourceLink": "View source",
       "stalePrice": "Checked {days} days ago",
@@ -16487,7 +16488,7 @@
         "title": "Audio transcription",
         "hint": "Turns customer voice notes into text.",
         "price": "USD per minute",
-        "note": "Only models whose call is already tested in the audio service are accepted. A new one needs a code change."
+        "note": "A new audio model is added here by declaring its parameters. Validation runs a real test transcription; if the API rejects them, it cannot be published."
       },
       "embedding": {
         "title": "Embeddings",
@@ -16502,6 +16503,29 @@
         "price": "USD per image",
         "missing": "Missing",
         "note": "Every model in the image roles needs this figure before publishing."
+      }
+    },
+    "params": {
+      "auto": "Automatic (by family)",
+      "custom": "Declared",
+      "maxTokens": "Output cap field",
+      "reasoningLabel": "Minimum reasoning",
+      "sampling": "Accepts temperature",
+      "noSampling": "Does not accept temperature",
+      "responseFormat": "Response format",
+      "languageLabel": "How the language is sent",
+      "reasoning": {
+        "none": "Send nothing",
+        "effort_none": "reasoning_effort: none",
+        "thinking_disabled": "thinking: disabled",
+        "thinking_between_tools": "thinking: between_tools",
+        "thinking_level_minimal": "thinkingLevel: minimal",
+        "thinking_budget_zero": "thinkingBudget: 0"
+      },
+      "language": {
+        "language": "One code (language)",
+        "languages": "List of codes (languages)",
+        "none": "Do not send a language"
       }
     }
   }

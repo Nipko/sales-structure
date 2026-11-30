@@ -21,6 +21,60 @@ export type CatalogTask = (typeof CATALOG_TASKS)[number];
 export type CatalogRole = (typeof CATALOG_ROLES)[number];
 export type CatalogListKind = "chains" | "roles";
 
+export type ReasoningControl =
+    | "none" | "effort_none" | "thinking_disabled" | "thinking_between_tools" | "thinking_level_minimal" | "thinking_budget_zero";
+export type MaxTokensParam = "max_tokens" | "max_completion_tokens";
+
+/** How a model must be called: output-cap field, minimum reasoning and whether it accepts temperature. */
+export interface ModelParamProfile {
+    maxTokensParam?: MaxTokensParam;
+    reasoning: ReasoningControl;
+    sampling: boolean;
+}
+
+/**
+ * What each provider's adapter can send. Mirrors `PROVIDER_PARAM_OPTIONS` in the API
+ * (`model-request-params.ts`), which rejects anything outside it.
+ */
+export const PROVIDER_PARAM_OPTIONS: Record<string, { reasoning: ReasoningControl[]; maxTokensParam: MaxTokensParam[]; samplingFixed: boolean }> = {
+    openai: { reasoning: ["none", "effort_none"], maxTokensParam: ["max_tokens", "max_completion_tokens"], samplingFixed: true },
+    xai: { reasoning: ["none", "effort_none"], maxTokensParam: ["max_tokens"], samplingFixed: true },
+    deepseek: { reasoning: ["none", "thinking_disabled"], maxTokensParam: ["max_tokens"], samplingFixed: true },
+    anthropic: { reasoning: ["none", "thinking_disabled", "thinking_between_tools"], maxTokensParam: [], samplingFixed: false },
+    google: { reasoning: ["thinking_level_minimal", "thinking_budget_zero"], maxTokensParam: [], samplingFixed: true },
+};
+
+/** A valid starting profile for that provider, used when «custom» is switched on. */
+export function defaultParamProfile(provider: string): ModelParamProfile {
+    const options = PROVIDER_PARAM_OPTIONS[provider] ?? PROVIDER_PARAM_OPTIONS.openai;
+    const profile: ModelParamProfile = { reasoning: options.reasoning[0], sampling: true };
+    if (options.maxTokensParam.length) profile.maxTokensParam = options.maxTokensParam[0];
+    return profile;
+}
+
+/** `profile` made valid for `provider`: a provider change must not leave options its adapter cannot send. */
+export function fitParamProfile(provider: string, profile: ModelParamProfile): ModelParamProfile {
+    const options = PROVIDER_PARAM_OPTIONS[provider];
+    if (!options) return profile;
+    const fitted: ModelParamProfile = {
+        reasoning: options.reasoning.includes(profile.reasoning) ? profile.reasoning : options.reasoning[0],
+        sampling: options.samplingFixed ? true : profile.sampling,
+    };
+    if (options.maxTokensParam.length) {
+        fitted.maxTokensParam = profile.maxTokensParam && options.maxTokensParam.includes(profile.maxTokensParam) ? profile.maxTokensParam : options.maxTokensParam[0];
+    }
+    return fitted;
+}
+
+export const TRANSCRIPTION_RESPONSE_FORMATS = ["verbose_json", "json"] as const;
+export const TRANSCRIPTION_LANGUAGE_PARAMS = ["language", "languages", "none"] as const;
+
+/** How an audio model must be called. Without it the API uses the verified `whisper-1` request. */
+export interface TranscriptionParamProfile {
+    responseFormat: (typeof TRANSCRIPTION_RESPONSE_FORMATS)[number];
+    languageParam: (typeof TRANSCRIPTION_LANGUAGE_PARAMS)[number];
+}
+
 export interface CatalogModel {
     id: string;
     provider: string;
@@ -32,6 +86,8 @@ export interface CatalogModel {
     costCacheWritePer1k?: number;
     maxContextTokens: number;
     supportsTools: boolean;
+    /** Declared request profile. Absent: the API uses the one of the model's family. */
+    params?: ModelParamProfile;
     priceSourceUrl?: string;
     priceCheckedAt?: string;
     retired?: boolean;
@@ -44,6 +100,8 @@ export interface CatalogMediaModel {
     costPerMinuteUsd?: number;
     costPer1kTokens?: number;
     dimensions?: number;
+    /** Transcription only. */
+    params?: TranscriptionParamProfile;
     priceSourceUrl?: string;
     priceCheckedAt?: string;
 }

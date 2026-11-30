@@ -3,6 +3,7 @@ import {
     embeddingModel, imageCostUsd, roleModel, roleModelForProvider, roleModels, sameCatalogContent, SEED_LLM_CATALOG, setActiveLlmCatalog,
     transcriptionModel, type LlmCatalogSnapshot,
 } from './llm-catalog';
+import { openAIChatParams } from '../providers/model-request-params';
 import { rehearsalJudgeDefaultModel } from '../../rehearsal/rehearsal-judge';
 import { evidenceVerifierModel } from '../../conversations/runtime/evidence-verifier';
 
@@ -158,6 +159,46 @@ describe('llm-catalog (ADR-0030 fases 1 y 2)', () => {
             expect(parseLlmCatalogSnapshot(bad, '8').problems).toEqual(expect.arrayContaining([
                 'unknown_media:extra', 'media_not_list:transcription', 'media_model_bad_id:embedding:x y',
                 'media_model_unknown_provider:embedding:x y', 'media_model_bad_costPer1kTokens:embedding:x y', 'media_bad_image_cost:a',
+            ]));
+        });
+    });
+
+    describe('perfil de parámetros declarado (paso 3)', () => {
+        const gpt7 = { ...catalogContent(SEED_LLM_CATALOG).models.find(m => m.id === 'gpt-6-luna')!, id: 'gpt-7-luna' };
+
+        it('un modelo de una familia desconocida bloquea sin perfil y entra con uno válido', () => {
+            const without = withChanges(d => { d.models.push({ ...gpt7 }); });
+            expect(catalogIntegrityProblems(without)).toEqual(['unknown_family:openai:gpt-7-luna']);
+            const withProfile = withChanges(d => { d.models.push({ ...gpt7, params: { maxTokensParam: 'max_completion_tokens', reasoning: 'effort_none', sampling: true } }); });
+            expect(catalogIntegrityProblems(withProfile)).toEqual([]);
+            // Y el perfil se conserva al guardar y leer la versión.
+            const stored = parseLlmCatalogSnapshot(catalogContent(withProfile), '9').snapshot!;
+            expect(catalogModel('gpt-7-luna', stored)!.params).toEqual({ reasoning: 'effort_none', sampling: true, maxTokensParam: 'max_completion_tokens' });
+        });
+        it('un perfil que el adaptador del proveedor no sabe mandar bloquea', () => {
+            const broken = withChanges(d => { d.models.push({ ...gpt7, params: { maxTokensParam: 'max_tokens', reasoning: 'thinking_disabled', sampling: true } }); });
+            expect(catalogIntegrityProblems(broken)).toEqual(['invalid_param_profile:gpt-7-luna:reasoning:thinking_disabled']);
+            expect(parseLlmCatalogSnapshot({ ...catalogContent(SEED_LLM_CATALOG), models: [{ ...gpt7, params: 'rapido' }] }, '9').problems).toContain('model_bad_params:gpt-7-luna');
+        });
+        it('publicar un perfil cambia los parámetros de la llamada sin reiniciar', () => {
+            const next = withChanges(d => { d.models.find((m: any) => m.id === 'gpt-6-luna').params = { maxTokensParam: 'max_tokens', reasoning: 'none', sampling: true }; });
+            expect(openAIChatParams('gpt-6-luna', { maxTokens: 4 })).toEqual({ reasoning_effort: 'none', temperature: 0.7, max_completion_tokens: 4 });
+            setActiveLlmCatalog(next);
+            expect(openAIChatParams('gpt-6-luna', { maxTokens: 4 })).toEqual({ temperature: 0.7, max_tokens: 4 });
+        });
+        it('audio: un modelo desconocido entra con perfil y proveedor con cliente de audio; embeddings no', () => {
+            const entry = { id: 'gpt-transcribe', provider: 'openai', costPerMinuteUsd: 0.0045, priceSourceUrl: 'https://openai.com/api/pricing/', priceCheckedAt: '2026-11-30' };
+            expect(catalogIntegrityProblems(withChanges(d => { d.media.transcription.unshift({ ...entry }); }))).toEqual(['unknown_media_model:transcription:openai:gpt-transcribe']);
+            const ok = withChanges(d => { d.media.transcription.unshift({ ...entry, params: { responseFormat: 'json', languageParam: 'languages' } }); });
+            expect(catalogIntegrityProblems(ok)).toEqual([]);
+            expect(transcriptionModel(ok)).toMatchObject({ id: 'gpt-transcribe', params: { responseFormat: 'json', languageParam: 'languages' } });
+            const broken = withChanges(d => {
+                d.media.transcription.unshift({ ...entry, provider: 'xai', params: { responseFormat: 'srt', languageParam: 'language' } });
+                d.media.embedding[0].params = { responseFormat: 'json', languageParam: 'none' };
+            });
+            expect(catalogIntegrityProblems(broken)).toEqual(expect.arrayContaining([
+                'transcription_unsupported_provider:xai:gpt-transcribe', 'invalid_media_profile:gpt-transcribe:responseFormat:srt',
+                'invalid_media_profile:text-embedding-3-small:not_applicable',
             ]));
         });
     });

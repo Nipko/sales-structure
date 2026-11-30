@@ -2108,6 +2108,10 @@
         "label": "Config IA",
         "description": "Modelo padrão, tier e comportamento"
       },
+      "aiCatalog": {
+        "label": "Catálogo de modelos",
+        "description": "Modelos, preços, ordem de reserva e funções, sem deploy"
+      },
       "channelConfig": {
         "label": "Config de canais",
         "description": "Credenciais e números de telefone"
@@ -16295,6 +16299,234 @@
       "topErrorLine": "{calls} chamadas · {tenants} tenants",
       "noErrors": "Sem erros no período.",
       "noData": "Sem chamadas no período."
+    }
+  },
+  "aiCatalog": {
+    "title": "Catálogo de modelos de IA",
+    "subtitle": "Quais modelos existem, quanto custam, em que ordem respondem e qual cumpre cada função. As mudanças são preparadas em um rascunho, validadas com uma chamada real e, ao serem publicadas, valem em segundos, sem deploy.",
+    "loading": "Carregando catálogo…",
+    "tabs": {
+      "models": "Modelos e preços",
+      "routing": "Cadeias e funções",
+      "media": "Áudio, embeddings e imagens",
+      "history": "Histórico",
+      "measurements": "Medições"
+    },
+    "status": {
+      "active": "Versão ativa: {version}",
+      "draft": "Rascunho {version}",
+      "unsaved": "alterações não salvas",
+      "sameAsSeed": "Igual à configuração base do código.",
+      "differsFromSeed": "Difere da configuração base do código."
+    },
+    "actions": {
+      "createDraft": "Criar rascunho",
+      "save": "Salvar rascunho",
+      "validate": "Validar",
+      "publish": "Publicar",
+      "restore": "Voltar a esta versão",
+      "confirm": "Confirmar",
+      "dismiss": "Fechar",
+      "remove": "Remover",
+      "addModel": "Adicionar modelo"
+    },
+    "draft": {
+      "reasonLabel": "Motivo da mudança",
+      "reasonPlaceholder": "Motivo da mudança (obrigatório)",
+      "readOnlyHint": "Você está vendo a versão ativa. Para mudar algo, crie um rascunho com o motivo da mudança."
+    },
+    "publish": {
+      "unmeasured": "Publicar sem medição",
+      "unmeasuredHint": "Somente para emergências: permite mudar o modelo que responde primeiro sem uma medição que o respalde. Fica marcado no histórico.",
+      "reasonPlaceholder": "Motivo para publicar sem medição (obrigatório)"
+    },
+    "notices": {
+      "draftCreated": "Rascunho criado.",
+      "draftSaved": "Rascunho salvo.",
+      "validationPassed": "A validação passou: pode ser publicado.",
+      "validationFailed": "A validação encontrou bloqueios. Revise-os abaixo.",
+      "published": "Publicado. Vale em alguns segundos.",
+      "restored": "Versão restaurada e publicada."
+    },
+    "errors": {
+      "generic": "Não foi possível concluir a ação.",
+      "load": "Não foi possível carregar o catálogo."
+    },
+    "validation": {
+      "valid": "Validação correta",
+      "invalid": "Validação com bloqueios",
+      "checkedAt": "Revisado em {date} contra a versão {version}",
+      "blocking": "Bloqueios (impedem publicar)",
+      "warnings": "Avisos",
+      "headChanges": "Mudanças em quem responde primeiro",
+      "probes": "Chamadas reais de teste",
+      "probeTools": "ferramentas",
+      "probe": {
+        "ok": "correta",
+        "failed": "falhou"
+      }
+    },
+    "models": {
+      "columns": {
+        "model": "Modelo",
+        "provider": "Provedor",
+        "tier": "Nível",
+        "priceIn": "Entrada",
+        "priceCached": "Cache lido",
+        "priceCacheWrite": "Cache escrito",
+        "priceOut": "Saída",
+        "context": "Contexto (tokens)",
+        "tools": "Ferramentas",
+        "source": "Fonte do preço",
+        "checked": "Preço revisado",
+        "measured": "Última medição",
+        "uses": "Usado em",
+        "retired": "Retirado",
+        "params": "Parâmetros da chamada"
+      },
+      "sourceLink": "Ver fonte",
+      "stalePrice": "Revisado há {days} dias",
+      "priceNote": "Preços em USD por milhão de tokens, tirados da página oficial do provedor."
+    },
+    "tiers": {
+      "tier_1_premium": "Premium",
+      "tier_2_standard": "Padrão",
+      "tier_3_efficient": "Eficiente",
+      "tier_4_budget": "Econômico"
+    },
+    "routing": {
+      "chainsTitle": "Cadeias de resposta",
+      "chainsHint": "Para cada tipo de turno, o primeiro modelo responde e os seguintes são reserva, em ordem.",
+      "rolesTitle": "Funções auxiliares",
+      "rolesHint": "Tarefas internas que pedem uma função em vez de um modelo. Responde o primeiro da lista.",
+      "head": "Responde primeiro",
+      "emptyList": "Lista vazia: não pode ser publicada assim.",
+      "addModel": "Adicionar modelo…",
+      "moveUp": "Subir {model}",
+      "moveDown": "Descer {model}",
+      "removeFrom": "Remover {model}"
+    },
+    "chains": {
+      "conversation": {
+        "label": "Conversa",
+        "description": "Resposta do agente ao cliente quando não há ferramentas em jogo."
+      },
+      "tool_calling": {
+        "label": "Ferramentas",
+        "description": "Turnos com reservas, consultas ou escritas por ferramentas."
+      },
+      "classify": {
+        "label": "Classificação",
+        "description": "Triagem de segurança, verificador de evidência e outras decisões curtas antes da resposta."
+      }
+    },
+    "roles": {
+      "aux_reasoning": {
+        "label": "Raciocínio auxiliar",
+        "description": "Copiloto, console do agente, transferência, intérprete de intenção, acompanhamento e extração do onboarding."
+      },
+      "aux_cheap": {
+        "label": "Auxiliar econômico",
+        "description": "Resumos de CRM: muito volume e pouco risco."
+      },
+      "judge_rehearsal": {
+        "label": "Juiz do ensaio",
+        "description": "Avalia os ensaios. Não pode ser o modelo que responde primeiro."
+      },
+      "judge_quality": {
+        "label": "Juiz de qualidade",
+        "description": "Avalia a qualidade e as certificações."
+      },
+      "vision": {
+        "label": "Imagens",
+        "description": "Descreve as imagens do cliente nos planos de nível premium e padrão. É usado o primeiro com chave configurada."
+      },
+      "vision_budget": {
+        "label": "Imagens (planos econômicos)",
+        "description": "O mesmo trabalho nos planos de nível eficiente e econômico. É usado o primeiro com chave configurada."
+      }
+    },
+    "history": {
+      "columns": {
+        "version": "Versão",
+        "status": "Estado",
+        "reason": "Motivo",
+        "created": "Criada",
+        "published": "Publicada",
+        "action": "Ação"
+      },
+      "status": {
+        "draft": "Rascunho",
+        "active": "Ativa",
+        "superseded": "Substituída"
+      },
+      "unmeasured": "Sem medição",
+      "restoreReason": "Motivo para voltar",
+      "empty": "Ainda não há versões salvas."
+    },
+    "measurements": {
+      "columns": {
+        "model": "Modelo",
+        "bench": "Banco de teste",
+        "result": "Acertos",
+        "rate": "Taxa",
+        "costPerCase": "Custo por caso",
+        "version": "Versão medida",
+        "measured": "Medido"
+      },
+      "empty": "Ainda não há medições registradas.",
+      "note": "As medições são registradas pelo processo de testes. Mudar o modelo que responde primeiro exige uma medição com menos de 14 dias."
+    },
+    "benches": {
+      "rehearsal_7t": "Ensaio de 7 negócios",
+      "signed_confirmation": "Confirmação assinada",
+      "classify_verifier": "Verificador de classificação"
+    },
+    "media": {
+      "inUse": "Em uso",
+      "transcription": {
+        "title": "Transcrição de áudio",
+        "hint": "Converte em texto as notas de voz do cliente.",
+        "price": "USD por minuto",
+        "note": "Um modelo de áudio novo é adicionado aqui declarando seus parâmetros. Ao validar é feita uma transcrição real de teste; se a API os rejeitar, não pode ser publicado."
+      },
+      "embedding": {
+        "title": "Embeddings",
+        "hint": "Converte o conhecimento do negócio em vetores para a busca.",
+        "price": "USD por milhão de tokens",
+        "dimensions": "Dimensões",
+        "note": "Este modelo não pode ser alterado aqui: todos os vetores salvos foram calculados com ele, e outro modelo obrigaria a recalcular toda a base de conhecimento."
+      },
+      "image": {
+        "title": "Custo por imagem",
+        "hint": "Estimativa de quanto custa descrever uma imagem com cada modelo das funções de imagens.",
+        "price": "USD por imagem",
+        "missing": "Falta",
+        "note": "Cada modelo das funções de imagens precisa deste dado para poder publicar."
+      }
+    },
+    "params": {
+      "auto": "Automático (conforme a família)",
+      "custom": "Declarado",
+      "maxTokens": "Campo do limite de saída",
+      "reasoningLabel": "Raciocínio mínimo",
+      "sampling": "Aceita temperatura",
+      "noSampling": "Não aceita temperatura",
+      "responseFormat": "Formato da resposta",
+      "languageLabel": "Como o idioma é enviado",
+      "reasoning": {
+        "none": "Não enviar nada",
+        "effort_none": "reasoning_effort: none",
+        "thinking_disabled": "thinking: disabled",
+        "thinking_between_tools": "thinking: between_tools",
+        "thinking_level_minimal": "thinkingLevel: minimal",
+        "thinking_budget_zero": "thinkingBudget: 0"
+      },
+      "language": {
+        "language": "Um código (language)",
+        "languages": "Lista de códigos (languages)",
+        "none": "Não enviar idioma"
+      }
     }
   }
 }

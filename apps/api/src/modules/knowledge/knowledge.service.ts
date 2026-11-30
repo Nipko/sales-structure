@@ -6,6 +6,7 @@ import { RedisService } from '../redis/redis.service';
 import { TenantThrottleService } from '../throttle/tenant-throttle.service';
 import { LlmKeyService } from '../settings/llm-key.service';
 import { LLMRouterService } from '../ai/router/llm-router.service';
+import { embeddingModel } from '../ai/router/llm-catalog';
 import type { ExternalSourceAuthority } from '../ai/interfaces/external-source-authority';
 import { LLMSourceAuthorityUnavailable } from '../ai/interfaces/llm-source-authority';
 import { kbmsg } from './knowledge-i18n';
@@ -1632,7 +1633,10 @@ export class KnowledgeService {
         // an account without credit or with a bad key (ADR-0026).
         if (this.embeddingBreaker.isOpen()) throw new EmbeddingProviderUnavailable(this.embeddingBreaker.kind());
         if (await this.sharedOpenAIBreakerOpen()) throw new EmbeddingProviderUnavailable('breaker_open');
-        const input={model:'text-embedding-3-small',input:text};
+        // Model and price come from the LLM catalogue (ADR-0030). Every stored vector was made by this
+        // model, so the catalogue refuses to publish a different one.
+        const embedding=embeddingModel();
+        const input={model:embedding.id,input:text};
         const request=async()=>{
             if(!sourceAuthority)return openai.embeddings.create(input);
             for(let attempt=0;;attempt++){
@@ -1665,7 +1669,7 @@ export class KnowledgeService {
             const date = new Date().toISOString().slice(0, 10);
             const baseKey = `ai:stats:${tenantId}:${date}:embeddings`;
             const tokens = response.usage?.total_tokens || Math.ceil(text.length / 4);
-            const costCentiUsd = Math.round((tokens / 1000) * 0.00002 * 10000);
+            const costCentiUsd = Math.round((tokens / 1000) * (embedding.costPer1kTokens ?? 0) * 10000);
             const ttl = 90 * 86400;
             Promise.allSettled([
                 this.redis.incrBy(`${baseKey}:calls`, 1),

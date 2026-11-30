@@ -1,0 +1,108 @@
+import {
+    addableModels,
+    blendedPer1k,
+    defaultParamProfile,
+    fitParamProfile,
+    latestMeasurements,
+    modelUses,
+    moveItem,
+    parseAmount,
+    per1kFromMillion,
+    perMillion,
+    priceAgeDays,
+    sameContent,
+    visionModels,
+    type CatalogContent,
+    type CatalogMeasurement,
+} from "./llm-catalog-draft";
+
+const model = (id: string, extra: Partial<CatalogContent["models"][number]> = {}) => ({
+    id, provider: "openai", tier: "tier_2_standard", costPer1kTokens: 0.0003, costInPer1k: 0.0001, costOutPer1k: 0.0005,
+    maxContextTokens: 1000, supportsTools: true, ...extra,
+});
+
+const content: CatalogContent = {
+    models: [model("a"), model("b"), model("old", { retired: true })],
+    chains: { conversation: ["a", "b"], tool_calling: ["a"], classify: ["b"] },
+    roles: { vision: ["b"], aux_cheap: ["a"] },
+    media: { transcription: [], embedding: [], imageCostUsd: {} },
+};
+
+describe("LLM catalogue draft helpers", () => {
+    it("converts prices between per-1k storage and per-million display without binary noise", () => {
+        expect(perMillion(0.0001)).toBe(0.1);
+        expect(perMillion(0.000006)).toBe(0.006);
+        expect(perMillion(undefined)).toBeUndefined();
+        expect(per1kFromMillion("0.1")).toBe(0.0001);
+        expect(per1kFromMillion("2.50")).toBe(0.0025);
+        expect(per1kFromMillion("")).toBeUndefined();
+        expect(per1kFromMillion("-1")).toBeUndefined();
+        expect(per1kFromMillion("abc")).toBeUndefined();
+    });
+
+    it("keeps the blended display rate as the mean of input and output", () => {
+        expect(blendedPer1k(0.0001, 0.0005)).toBe(0.0003);
+        expect(blendedPer1k(0.00125, 0.0025)).toBe(0.001875);
+    });
+
+    it("moves an item inside the list and never out of it", () => {
+        expect(moveItem(["a", "b", "c"], 1, -1)).toEqual(["b", "a", "c"]);
+        expect(moveItem(["a", "b", "c"], 1, 1)).toEqual(["a", "c", "b"]);
+        expect(moveItem(["a", "b", "c"], 0, -1)).toEqual(["a", "b", "c"]);
+        expect(moveItem(["a", "b", "c"], 2, 1)).toEqual(["a", "b", "c"]);
+    });
+
+    it("lists where a model is used and which models can still be added", () => {
+        expect(modelUses(content, "a")).toEqual(["chains:conversation", "chains:tool_calling", "roles:aux_cheap"]);
+        expect(modelUses(content, "old")).toEqual([]);
+        expect(addableModels(content, "chains", "tool_calling")).toEqual(["b"]);
+        expect(addableModels(content, "roles", "missing")).toEqual(["a", "b"]);
+    });
+
+    it("lists each vision model once and reads amounts from form fields", () => {
+        expect(visionModels({ ...content, roles: { vision: ["b", "a"], vision_budget: ["a", "c"] } })).toEqual(["b", "a", "c"]);
+        expect(visionModels({ ...content, roles: {} })).toEqual([]);
+        expect(parseAmount("0.006")).toBe(0.006);
+        expect(parseAmount(" ")).toBeUndefined();
+        expect(parseAmount("-2")).toBeUndefined();
+        expect(parseAmount("x")).toBeUndefined();
+    });
+
+    it("offers only request profiles the provider's adapter can send", () => {
+        expect(defaultParamProfile("openai")).toEqual({ reasoning: "none", sampling: true, maxTokensParam: "max_tokens" });
+        expect(defaultParamProfile("anthropic")).toEqual({ reasoning: "none", sampling: true });
+        expect(defaultParamProfile("google")).toEqual({ reasoning: "thinking_level_minimal", sampling: true });
+        // Moving a model from OpenAI to Anthropic drops the output-cap field and keeps what still applies.
+        expect(fitParamProfile("anthropic", { maxTokensParam: "max_completion_tokens", reasoning: "effort_none", sampling: false }))
+            .toEqual({ reasoning: "none", sampling: false });
+        expect(fitParamProfile("xai", { maxTokensParam: "max_completion_tokens", reasoning: "effort_none", sampling: false }))
+            .toEqual({ reasoning: "effort_none", sampling: true, maxTokensParam: "max_tokens" });
+    });
+
+    it("computes the age of a price check and rejects a malformed date", () => {
+        const now = new Date("2026-11-30T12:00:00Z");
+        expect(priceAgeDays("2026-11-09", now)).toBe(21);
+        expect(priceAgeDays("2026-12-05", now)).toBe(0);
+        expect(priceAgeDays("09/11/2026", now)).toBeNull();
+        expect(priceAgeDays(undefined, now)).toBeNull();
+    });
+
+    it("compares catalogue content by value", () => {
+        expect(sameContent(content, JSON.parse(JSON.stringify(content)))).toBe(true);
+        expect(sameContent(content, { ...content, chains: { ...content.chains, classify: ["a"] } })).toBe(false);
+    });
+
+    it("keeps the newest measurement of each bench for a model", () => {
+        const row = (bench: string, measured_at: string, pass: number, model_id = "a"): CatalogMeasurement => ({
+            id: `${bench}-${measured_at}`, model_id, bench, n: 28, pass, pass_rate: pass / 28, cost_per_case_usd: null, catalog_version: 1, measured_at,
+        });
+        const latest = latestMeasurements([
+            row("signed_confirmation", "2026-11-09T00:00:00Z", 20),
+            row("signed_confirmation", "2026-11-12T00:00:00Z", 28),
+            row("rehearsal_7t", "2026-11-10T00:00:00Z", 25),
+            row("rehearsal_7t", "2026-11-11T00:00:00Z", 1, "b"),
+        ], "a");
+        expect(latest.signed_confirmation.pass).toBe(28);
+        expect(latest.rehearsal_7t.pass).toBe(25);
+    });
+});

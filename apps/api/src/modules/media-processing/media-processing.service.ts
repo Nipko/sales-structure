@@ -11,6 +11,10 @@ import {
     evaluateMediaAiGovernance,
 } from './media-ai-governance.policy';
 import { MediaConsentService } from './media-consent.service';
+import { microUsd } from './media-cost';
+
+/** The shared result plus what the file really cost, for reporting (see `media-cost.ts`). */
+type MeteredMediaResult = MediaProcessingResult & { costUsd: number };
 
 // Agent-facing annotation injected into this turn when a customer sends voice/image.
 // Ephemeral governance deliberately keeps it out of durable history. i18n'd so agents read
@@ -251,7 +255,7 @@ export class MediaProcessingService {
             );
             downloadedBuffer = downloaded.buffer;
 
-            let result: MediaProcessingResult;
+            let result: MeteredMediaResult;
 
             if (mediaType === 'audio') {
                 // Persist the voice note so the agent can play it back in the app (best-effort).
@@ -321,13 +325,14 @@ export class MediaProcessingService {
         buffer: Buffer,
         mimeType: string,
         maxDurationSec: number,
-    ): Promise<MediaProcessingResult> {
+    ): Promise<MeteredMediaResult> {
         const result = await this.transcription.transcribe(buffer, mimeType, maxDurationSec);
 
         return {
             type: 'transcription',
             text: result.text,
             durationSec: result.durationSec,
+            costUsd: result.costUsd,
             costCentsUsd: result.costCentsUsd,
             model: result.model,
             provider: 'openai',
@@ -339,12 +344,13 @@ export class MediaProcessingService {
         buffer: Buffer,
         mimeType: string,
         conversationContext?: string,
-    ): Promise<MediaProcessingResult> {
+    ): Promise<MeteredMediaResult> {
         const result = await this.vision.describe(buffer, mimeType, tenantId, conversationContext);
 
         return {
             type: 'vision',
             text: result.description,
+            costUsd: result.costUsd,
             costCentsUsd: result.costCentsUsd,
             model: result.model,
             provider: result.provider,
@@ -354,7 +360,7 @@ export class MediaProcessingService {
     private async trackMediaStats(
         tenantId: string,
         mediaType: string,
-        result: MediaProcessingResult,
+        result: MeteredMediaResult,
     ): Promise<void> {
         const date = new Date().toISOString().slice(0, 10);
         const baseKey = `media:stats:${tenantId}:${date}`;
@@ -364,12 +370,15 @@ export class MediaProcessingService {
         const transaction = this.redis.getClient().multi();
         transaction.incrby(`${baseKey}:${mediaType}:count`, 1);
         transaction.incrby(`${baseKey}:${mediaType}:cost_cents`, result.costCentsUsd);
+        // What it really cost. `cost_cents` rounds every file up to a whole cent (the
+        // budget's unit), which overstates an image of $0.0002 fifty times.
+        transaction.incrby(`${baseKey}:${mediaType}:cost_micro_usd`, microUsd(result.costUsd));
         transaction.incrby(`${baseKey}:${result.provider}:count`, 1);
         // Track tenants with media usage so the unified usage report includes
         // tenants that used ONLY media that day (the LLM tenant set misses them).
         transaction.sadd(tenantSet, tenantId);
         for (const key of [
-            `${baseKey}:${mediaType}:count`, `${baseKey}:${mediaType}:cost_cents`,
+            `${baseKey}:${mediaType}:count`, `${baseKey}:${mediaType}:cost_cents`, `${baseKey}:${mediaType}:cost_micro_usd`,
             `${baseKey}:${result.provider}:count`, tenantSet,
         ]) transaction.expire(key, ttl);
         const resultSet = await transaction.exec();

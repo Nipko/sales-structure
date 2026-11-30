@@ -10,7 +10,8 @@
  * cambia el catálogo de un entorno que tiene versiones.
  */
 import type { ModelTier } from '@parallext/shared';
-import { modelFamily } from '../providers/model-request-params';
+import { transcriptionProfileProblems, type TranscriptionParamProfile } from '../providers/transcription-request';
+import { modelFamily, paramProfileProblems, setParamProfileLookup, type ModelParamProfile } from '../providers/model-request-params';
 
 /**
  * Tiers que pueden encabezar `tool_calling` (ADR-0028/0029). Es una regla de
@@ -52,6 +53,11 @@ export interface ModelConfig {
     costCacheWritePer1k?: number;
     maxContextTokens: number;
     supportsTools: boolean;
+    /**
+     * Perfil de parámetros declarado (tope de salida, razonamiento mínimo, muestreo). Sin él rige el
+     * de la familia. Es lo que deja dar de alta un modelo de una familia que el código no conoce.
+     */
+    params?: ModelParamProfile;
     /** Página oficial de precios de donde salen las tarifas. Publicar la exige (ADR-0030 §4). */
     priceSourceUrl?: string;
     /** Fecha ISO (AAAA-MM-DD) en que se verificaron las tarifas. Publicar la exige. */
@@ -72,6 +78,8 @@ const SEED_PRICE_SOURCES: Record<string, string> = {
     deepseek: 'https://api-docs.deepseek.com/quick_start/pricing',
 };
 const SEED_PRICE_CHECKED_AT = '2026-11-09';
+/** Audio y embeddings se verificaron el 30-nov-2026 en la misma página de OpenAI. */
+const SEED_MEDIA_PRICE_CHECKED_AT = '2026-11-30';
 
 // Rates are USD per 1k tokens (provider list price / 1000), input vs output
 // separated because output is typically 3-5× input. Update when providers
@@ -162,9 +170,14 @@ const SEED_CHAINS: Record<TaskType, string[]> = {
  * quien habla con un proveedor concreto (visión, feature-requests) toma el
  * primer modelo de ese proveedor.
  */
-export type CatalogRole = 'aux_reasoning' | 'aux_cheap' | 'judge_rehearsal' | 'judge_quality' | 'vision';
+export type CatalogRole = 'aux_reasoning' | 'aux_cheap' | 'judge_rehearsal' | 'judge_quality' | 'vision' | 'vision_budget';
 
-export const CATALOG_ROLES: readonly CatalogRole[] = ['aux_reasoning', 'aux_cheap', 'judge_rehearsal', 'judge_quality', 'vision'];
+export const CATALOG_ROLES: readonly CatalogRole[] = ['aux_reasoning', 'aux_cheap', 'judge_rehearsal', 'judge_quality', 'vision', 'vision_budget'];
+
+/** Roles que describen imágenes: sus modelos necesitan adaptador de visión y costo por imagen. */
+export const VISION_ROLES: readonly CatalogRole[] = ['vision', 'vision_budget'];
+/** Proveedores con los que `image-vision.service` sabe hablar. */
+export const VISION_PROVIDERS: readonly string[] = ['openai', 'xai', 'google'];
 
 const SEED_ROLES: Record<CatalogRole, string[]> = {
     // Copilot, consola del agente, handoff, reescritura, intérprete de intención,
@@ -176,9 +189,76 @@ const SEED_ROLES: Record<CatalogRole, string[]> = {
     judge_rehearsal: ['deepseek-flash'],
     // Juez de calidad y de certificación.
     judge_quality: ['gpt-6-luna'],
-    // Descripción de imágenes. Planes tier_3/4 usan Google si hay clave; el resto prueba xAI,
-    // OpenAI y Google, en ese orden (image-vision.service).
-    vision: ['gemini-3.5-flash-lite', 'grok-4.3', 'gpt-6-luna'],
+    // Descripción de imágenes: se usa el primer modelo de la lista cuyo proveedor tiene clave
+    // (image-vision.service). `vision` es el orden de los planes tier_1/2 y `vision_budget` el de
+    // los planes tier_3/4. Es el mismo orden que antes estaba escrito en el servicio.
+    vision: ['grok-4.3', 'gpt-6-luna', 'gemini-3.5-flash-lite'],
+    vision_budget: ['gemini-3.5-flash-lite', 'grok-4.3', 'gpt-6-luna'],
+};
+
+/**
+ * Lo que no es un modelo de chat: transcripción de audio, embeddings y el costo
+ * por imagen. Vive aparte de `models` a propósito: el router, la sonda de salud,
+ * la firma de ruteo y los planes de certificación recorren `models` y suponen
+ * tier, contexto y precio por token de entrada y salida.
+ */
+export interface MediaModelConfig {
+    id: string;
+    provider: string;
+    /** Transcripción: USD por minuto de audio. */
+    costPerMinuteUsd?: number;
+    /** Embeddings: USD por 1k tokens de entrada. */
+    costPer1kTokens?: number;
+    /** Embeddings: dimensiones del vector. */
+    dimensions?: number;
+    /**
+     * Transcripción: perfil de la llamada (formato de respuesta y cómo va el idioma). Sin él rige el de
+     * `whisper-1`. Es lo que deja dar de alta un modelo de audio que el código no conoce.
+     */
+    params?: TranscriptionParamProfile;
+    priceSourceUrl?: string;
+    priceCheckedAt?: string;
+}
+
+export interface CatalogMedia {
+    /** En orden: se usa el primero. */
+    transcription: MediaModelConfig[];
+    /** En orden: se usa el primero. Cambiarlo obliga a recalcular todos los vectores guardados. */
+    embedding: MediaModelConfig[];
+    /** USD por imagen descrita, por id de modelo de los roles de visión. */
+    imageCostUsd: Record<string, number>;
+}
+
+/** Proveedores con los que `audio-transcription.service` sabe hablar. */
+export const TRANSCRIPTION_PROVIDERS: readonly string[] = ['openai'];
+
+/** Dimensiones de la columna `knowledge_embeddings.embedding` (pgvector). */
+export const EMBEDDING_DIMENSIONS = 1536;
+
+/**
+ * Modelos de medios cuya llamada está escrita y probada en el servicio que los
+ * usa. Es la misma regla que `modelFamily` para los de chat: uno desconocido
+ * puede pedir otros parámetros y fallaría en la primera llamada.
+ */
+const KNOWN_MEDIA_MODELS: Record<'transcription' | 'embedding', Record<string, RegExp>> = {
+    // audio-transcription.service: `audio.transcriptions.create` con `verbose_json`.
+    transcription: { openai: /^whisper-1$/ },
+    // knowledge.service: `embeddings.create` sin `dimensions`; el modelo debe dar 1536 por defecto.
+    embedding: { openai: /^text-embedding-3-small$/ },
+};
+
+export function isKnownMediaModel(kind: 'transcription' | 'embedding', provider: string, id: string): boolean {
+    return KNOWN_MEDIA_MODELS[kind][provider]?.test(id) === true;
+}
+
+const SEED_MEDIA: CatalogMedia = {
+    // $0,006 por minuto. OpenAI apaga whisper-1 el 26-feb-2027 (reemplazo: gpt-transcribe).
+    transcription: [{ id: 'whisper-1', provider: 'openai', costPerMinuteUsd: 0.006 }],
+    // $0,02 por millón de tokens.
+    embedding: [{ id: 'text-embedding-3-small', provider: 'openai', costPer1kTokens: 0.00002, dimensions: EMBEDDING_DIMENSIONS }],
+    // Estimaciones a precio de lista con hasta 300 tokens de salida (ADR-0029). Gemini 3.5 cuenta
+    // ~1.090 tokens por imagen (medido el 9-nov-2026); OpenAI y xAI con detail low, unos cientos.
+    imageCostUsd: { 'gemini-3.5-flash-lite': 0.0011, 'gpt-6-luna': 0.00018, 'grok-4.3': 0.0011 },
 };
 
 export interface LlmCatalogSnapshot {
@@ -187,6 +267,11 @@ export interface LlmCatalogSnapshot {
     readonly models: readonly Readonly<ModelConfig>[];
     readonly chains: Readonly<Record<TaskType, readonly string[]>>;
     readonly roles: Readonly<Record<CatalogRole, readonly string[]>>;
+    readonly media: Readonly<{
+        transcription: readonly Readonly<MediaModelConfig>[];
+        embedding: readonly Readonly<MediaModelConfig>[];
+        imageCostUsd: Readonly<Record<string, number>>;
+    }>;
 }
 
 /** El contenido de una versión, sin el número: lo que se guarda en `snapshot` y lo que se compara. */
@@ -194,6 +279,7 @@ export interface LlmCatalogContent {
     models: ModelConfig[];
     chains: Record<TaskType, string[]>;
     roles: Record<CatalogRole, string[]>;
+    media: CatalogMedia;
 }
 
 export const CATALOG_TASKS: readonly TaskType[] = ['conversation', 'tool_calling', 'classify'];
@@ -209,9 +295,24 @@ function canonicalModel(m: ModelConfig): ModelConfig {
     };
     if (m.costCachedInPer1k != null) out.costCachedInPer1k = m.costCachedInPer1k;
     if (m.costCacheWritePer1k != null) out.costCacheWritePer1k = m.costCacheWritePer1k;
+    if (m.params) {
+        out.params = { reasoning: m.params.reasoning, sampling: m.params.sampling };
+        if (m.params.maxTokensParam != null) out.params.maxTokensParam = m.params.maxTokensParam;
+    }
     if (m.priceSourceUrl) out.priceSourceUrl = m.priceSourceUrl;
     if (m.priceCheckedAt) out.priceCheckedAt = m.priceCheckedAt;
     if (m.retired) out.retired = true;
+    return out;
+}
+
+function canonicalMediaModel(m: MediaModelConfig): MediaModelConfig {
+    const out: MediaModelConfig = { id: m.id, provider: m.provider };
+    if (m.costPerMinuteUsd != null) out.costPerMinuteUsd = m.costPerMinuteUsd;
+    if (m.costPer1kTokens != null) out.costPer1kTokens = m.costPer1kTokens;
+    if (m.dimensions != null) out.dimensions = m.dimensions;
+    if (m.params) out.params = { responseFormat: m.params.responseFormat, languageParam: m.params.languageParam };
+    if (m.priceSourceUrl) out.priceSourceUrl = m.priceSourceUrl;
+    if (m.priceCheckedAt) out.priceCheckedAt = m.priceCheckedAt;
     return out;
 }
 
@@ -221,6 +322,12 @@ function freezeSnapshot(version: string, s: LlmCatalogContent): LlmCatalogSnapsh
         models: Object.freeze(s.models.map(m => Object.freeze(canonicalModel(m)))),
         chains: Object.freeze(Object.fromEntries(CATALOG_TASKS.map(k => [k, Object.freeze([...s.chains[k]])]))) as LlmCatalogSnapshot['chains'],
         roles: Object.freeze(Object.fromEntries(CATALOG_ROLES.map(k => [k, Object.freeze([...s.roles[k]])]))) as LlmCatalogSnapshot['roles'],
+        media: Object.freeze({
+            transcription: Object.freeze(s.media.transcription.map(m => Object.freeze(canonicalMediaModel(m)))),
+            embedding: Object.freeze(s.media.embedding.map(m => Object.freeze(canonicalMediaModel(m)))),
+            // Claves ordenadas: dos versiones iguales serializan igual.
+            imageCostUsd: Object.freeze(Object.fromEntries(Object.entries(s.media.imageCostUsd).sort(([a], [b]) => a.localeCompare(b)))),
+        }),
     });
 }
 
@@ -229,9 +336,17 @@ export const SEED_LLM_CATALOG: LlmCatalogSnapshot = freezeSnapshot('seed', {
     models: SEED_MODELS.map(m => ({ ...m, priceSourceUrl: SEED_PRICE_SOURCES[m.provider], priceCheckedAt: SEED_PRICE_CHECKED_AT })),
     chains: SEED_CHAINS,
     roles: SEED_ROLES,
+    media: {
+        transcription: SEED_MEDIA.transcription.map(m => ({ ...m, priceSourceUrl: SEED_PRICE_SOURCES[m.provider], priceCheckedAt: SEED_MEDIA_PRICE_CHECKED_AT })),
+        embedding: SEED_MEDIA.embedding.map(m => ({ ...m, priceSourceUrl: SEED_PRICE_SOURCES[m.provider], priceCheckedAt: SEED_MEDIA_PRICE_CHECKED_AT })),
+        imageCostUsd: SEED_MEDIA.imageCostUsd,
+    },
 });
 
 let activeCatalog: LlmCatalogSnapshot = SEED_LLM_CATALOG;
+
+// Los adaptadores preguntan por el perfil con el id del modelo: sale de la versión que rige.
+setParamProfileLookup(id => activeCatalog.models.find(m => m.id === id)?.params);
 
 /** La versión del catálogo que rige ahora. Toda lectura del catálogo pasa por aquí. */
 export function activeLlmCatalog(): LlmCatalogSnapshot {
@@ -248,7 +363,7 @@ export function setActiveLlmCatalog(snapshot: LlmCatalogSnapshot): void {
 
 /** El contenido mutable de una versión, para guardarlo o editarlo en un borrador. */
 export function catalogContent(snapshot: LlmCatalogSnapshot): LlmCatalogContent {
-    return JSON.parse(JSON.stringify({ models: snapshot.models, chains: snapshot.chains, roles: snapshot.roles }));
+    return JSON.parse(JSON.stringify({ models: snapshot.models, chains: snapshot.chains, roles: snapshot.roles, media: snapshot.media }));
 }
 
 /** Dos versiones con el mismo contenido (el número no cuenta). */
@@ -286,6 +401,7 @@ export function parseLlmCatalogSnapshot(raw: unknown, version: string): { snapsh
         if (m.priceSourceUrl != null && typeof m.priceSourceUrl !== 'string') problems.push(`model_bad_priceSourceUrl:${where}`);
         if (m.priceCheckedAt != null && typeof m.priceCheckedAt !== 'string') problems.push(`model_bad_priceCheckedAt:${where}`);
         if (m.retired != null && typeof m.retired !== 'boolean') problems.push(`model_bad_retired:${where}`);
+        if (m.params != null && (typeof m.params !== 'object' || Array.isArray(m.params))) problems.push(`model_bad_params:${where}`);
         models.push(m as ModelConfig);
     }
     const lists = (value: any, keys: readonly string[], kind: 'chain' | 'role'): Record<string, string[]> => {
@@ -300,9 +416,65 @@ export function parseLlmCatalogSnapshot(raw: unknown, version: string): { snapsh
         return out;
     };
     const chains = lists(obj.chains, CATALOG_TASKS, 'chain');
-    const roles = lists(obj.roles, CATALOG_ROLES, 'role');
+    // Una versión guardada antes de que existieran `vision_budget` y `media` no los trae: se completan
+    // con la semilla. Sin esto, la versión activa de una base existente dejaría de cargar al desplegar.
+    const rawRoles = obj.roles && typeof obj.roles === 'object' && !Array.isArray(obj.roles) && obj.roles.vision_budget === undefined
+        ? { ...obj.roles, vision_budget: SEED_ROLES.vision_budget.filter(id => models.some(m => m?.id === id && !m.retired)) }
+        : obj.roles;
+    const roles = lists(rawRoles, CATALOG_ROLES, 'role');
+    const media = parseMedia(obj.media, models, problems);
     if (problems.length) return { problems };
-    return { snapshot: freezeSnapshot(version, { models, chains: chains as LlmCatalogContent['chains'], roles: roles as LlmCatalogContent['roles'] }), problems };
+    return { snapshot: freezeSnapshot(version, { models, chains: chains as LlmCatalogContent['chains'], roles: roles as LlmCatalogContent['roles'], media }), problems };
+}
+
+function parseMedia(raw: any, models: readonly ModelConfig[], problems: string[]): CatalogMedia {
+    if (raw === undefined) {
+        // Versión anterior a `media`: la semilla, con el costo por imagen sólo de los modelos que esa versión tiene.
+        const seed: CatalogMedia = JSON.parse(JSON.stringify(SEED_LLM_CATALOG.media));
+        seed.imageCostUsd = Object.fromEntries(Object.entries(seed.imageCostUsd).filter(([id]) => models.some(m => m?.id === id)));
+        return seed;
+    }
+    const out: CatalogMedia = { transcription: [], embedding: [], imageCostUsd: {} };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { problems.push('media_not_object'); return out; }
+    for (const k of Object.keys(raw)) if (!['transcription', 'embedding', 'imageCostUsd'].includes(k)) problems.push(`unknown_media:${k}`);
+    for (const kind of ['transcription', 'embedding'] as const) {
+        if (!Array.isArray(raw[kind])) { problems.push(`media_not_list:${kind}`); continue; }
+        for (const [i, m] of raw[kind].entries()) {
+            const where = `${kind}:${typeof m?.id === 'string' ? m.id : `#${i}`}`;
+            if (!m || typeof m !== 'object') { problems.push(`media_model_not_object:${where}`); continue; }
+            if (typeof m.id !== 'string' || !MODEL_ID_RE.test(m.id)) problems.push(`media_model_bad_id:${where}`);
+            if (typeof m.provider !== 'string' || !CATALOG_PROVIDERS.includes(m.provider)) problems.push(`media_model_unknown_provider:${where}`);
+            for (const f of ['costPerMinuteUsd', 'costPer1kTokens', 'dimensions'] as const) {
+                if (m[f] != null && (typeof m[f] !== 'number' || !Number.isFinite(m[f]) || m[f] < 0)) problems.push(`media_model_bad_${f}:${where}`);
+            }
+            if (m.params != null && (typeof m.params !== 'object' || Array.isArray(m.params))) problems.push(`media_model_bad_params:${where}`);
+            if (m.priceSourceUrl != null && typeof m.priceSourceUrl !== 'string') problems.push(`media_model_bad_priceSourceUrl:${where}`);
+            if (m.priceCheckedAt != null && typeof m.priceCheckedAt !== 'string') problems.push(`media_model_bad_priceCheckedAt:${where}`);
+            out[kind].push(m as MediaModelConfig);
+        }
+    }
+    const costs = raw.imageCostUsd;
+    if (!costs || typeof costs !== 'object' || Array.isArray(costs)) problems.push('media_image_cost_not_object');
+    else for (const [id, value] of Object.entries(costs)) {
+        if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) problems.push(`media_bad_image_cost:${id}`);
+        else out.imageCostUsd[id] = value;
+    }
+    return out;
+}
+
+/** El modelo de transcripción que rige. */
+export function transcriptionModel(catalog: LlmCatalogSnapshot = activeLlmCatalog()): Readonly<MediaModelConfig> {
+    return catalog.media.transcription[0];
+}
+
+/** El modelo de embeddings que rige. */
+export function embeddingModel(catalog: LlmCatalogSnapshot = activeLlmCatalog()): Readonly<MediaModelConfig> {
+    return catalog.media.embedding[0];
+}
+
+/** USD por imagen descrita con ese modelo, o undefined si el catálogo no lo dice. */
+export function imageCostUsd(modelId: string, catalog: LlmCatalogSnapshot = activeLlmCatalog()): number | undefined {
+    return catalog.media.imageCostUsd[modelId];
 }
 
 /** El modelo con ese id en la versión activa, o undefined. */
@@ -355,7 +527,9 @@ export function catalogIntegrityProblems(catalog: LlmCatalogSnapshot): string[] 
         if (m.costCachedInPer1k == null) problems.push(`missing_cache_price:${m.id}`);
         // Un retirado ya no recibe llamadas: su familia puede haber salido del código.
         if (m.retired) continue;
-        if (modelFamily(m.provider, m.id) === 'unknown') problems.push(`unknown_family:${m.provider}:${m.id}`);
+        // Una familia desconocida entra si declara su perfil: la llamada real de la validación lo comprueba.
+        if (m.params) for (const problem of paramProfileProblems(m.provider, m.params)) problems.push(`invalid_param_profile:${m.id}:${problem}`);
+        else if (modelFamily(m.provider, m.id) === 'unknown') problems.push(`unknown_family:${m.provider}:${m.id}`);
         if (!/^https:\/\/\S+$/.test(m.priceSourceUrl ?? '')) problems.push(`missing_price_source:${m.id}`);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(m.priceCheckedAt ?? '')) problems.push(`missing_price_checked_at:${m.id}`);
     }
@@ -380,6 +554,36 @@ export function catalogIntegrityProblems(catalog: LlmCatalogSnapshot): string[] 
         for (const id of list) {
             if (!ids.has(id)) problems.push(`role_unknown_model:${role}:${id}`);
             else if (retired.has(id)) problems.push(`retired_in_role:${role}:${id}`);
+        }
+    }
+    for (const role of VISION_ROLES) {
+        for (const id of catalog.roles[role] ?? []) {
+            const m = catalogModel(id, catalog);
+            if (!m) continue;
+            if (!VISION_PROVIDERS.includes(m.provider)) problems.push(`vision_unsupported_provider:${role}:${id}`);
+            if (!(catalog.media.imageCostUsd[id] > 0)) problems.push(`missing_image_cost:${id}`);
+        }
+    }
+    for (const id of Object.keys(catalog.media.imageCostUsd)) {
+        if (!ids.has(id)) problems.push(`image_cost_unknown_model:${id}`);
+    }
+    for (const kind of ['transcription', 'embedding'] as const) {
+        const list = catalog.media[kind];
+        if (!list.length) problems.push(`empty_media:${kind}`);
+        if (new Set(list.map(m => m.id)).size !== list.length) problems.push(`duplicate_media_model:${kind}`);
+        for (const m of list) {
+            // Audio: un modelo que el código no conoce entra si declara su perfil y su proveedor tiene cliente
+            // de audio; la transcripción real de la validación lo comprueba. Embeddings no tiene esa salida.
+            if (kind === 'transcription' && m.params) {
+                if (!TRANSCRIPTION_PROVIDERS.includes(m.provider)) problems.push(`transcription_unsupported_provider:${m.provider}:${m.id}`);
+                for (const problem of transcriptionProfileProblems(m.params)) problems.push(`invalid_media_profile:${m.id}:${problem}`);
+            } else if (kind === 'embedding' && m.params) problems.push(`invalid_media_profile:${m.id}:not_applicable`);
+            else if (!isKnownMediaModel(kind, m.provider, m.id)) problems.push(`unknown_media_model:${kind}:${m.provider}:${m.id}`);
+            const price = kind === 'transcription' ? m.costPerMinuteUsd : m.costPer1kTokens;
+            if (!(typeof price === 'number' && price > 0)) problems.push(`missing_media_price:${kind}:${m.id}`);
+            if (!/^https:\/\/\S+$/.test(m.priceSourceUrl ?? '')) problems.push(`missing_price_source:${m.id}`);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(m.priceCheckedAt ?? '')) problems.push(`missing_price_checked_at:${m.id}`);
+            if (kind === 'embedding' && m.dimensions !== EMBEDDING_DIMENSIONS) problems.push(`embedding_dimensions:${m.id}:${m.dimensions ?? 'none'}`);
         }
     }
     // Jueces independientes (§3): el juez del ensayo no encabeza ninguna cadena que evalúa.

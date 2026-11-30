@@ -7,8 +7,10 @@ import type { ILLMProvider } from '../interfaces/illm-provider.interface';
 import {
     activeLlmCatalog, CATALOG_ROLES, CATALOG_TASKS, catalogContent, catalogIntegrityProblems, catalogModel,
     parseLlmCatalogSnapshot, sameCatalogContent, SEED_LLM_CATALOG, setActiveLlmCatalog,
-    type LlmCatalogSnapshot, type ModelConfig,
+    type LlmCatalogSnapshot, type MediaModelConfig, type ModelConfig,
 } from '../router/llm-catalog';
+import { withParamProfiles } from '../providers/model-request-params';
+import { silentWav, transcriptionRequestParams } from '../providers/transcription-request';
 import { LlmMeasurementService, measurementKey } from './llm-measurement.service';
 import { describeHeadChange, headChangeList, promotionCheck, type HeadChange, type MeasurementLite, type PromotionEvidence } from './promotion-rule';
 
@@ -292,6 +294,14 @@ export class LlmCatalogService implements OnModuleInit, OnModuleDestroy {
             if (providers.size < 2) blocking.push(`chain_configured_providers:${task}:${providers.size}`);
         }
 
+        // Every stored vector was made by the active embedding model: another one would search a corpus
+        // it cannot read. Changing it is a re-embedding migration, not a catalogue edit.
+        const embeddingBefore = current.media.embedding[0]?.id;
+        const embeddingAfter = candidate.media.embedding[0]?.id;
+        if (embeddingBefore && embeddingAfter && embeddingBefore !== embeddingAfter) {
+            blocking.push(`embedding_head_change_requires_reembedding:${embeddingBefore}->${embeddingAfter}`);
+        }
+
         const changes = headChangeList(current, candidate);
         const headChanges = changes.map(describeHeadChange);
         let unmeasured = false;
@@ -316,9 +326,26 @@ export class LlmCatalogService implements OnModuleInit, OnModuleDestroy {
                 warnings.push(`probe_skipped_no_key:${model.id}`);
                 continue;
             }
-            const probe = await this.probe(model);
+            // Con los perfiles del borrador: los adaptadores, si no, leerían los de la versión que rige.
+            const probe = await withParamProfiles(id => catalogModel(id, candidate)?.params, () => this.probe(model));
             probes.push(probe);
             if (probe.turn !== 'ok' || probe.tools === 'failed') blocking.push(`probe_failed:${model.id}:${probe.error ?? 'unknown'}`);
+        }
+
+        // El modelo de audio que pasa a regir, si es nuevo o cambió su perfil: una transcripción real de un
+        // segundo de silencio comprueba que la API acepta esos parámetros.
+        const audio = candidate.media.transcription[0];
+        const audioBefore = current.media.transcription[0];
+        const audioChanged = audio && (audio.id !== audioBefore?.id || audio.provider !== audioBefore?.provider
+            || JSON.stringify(audio.params ?? null) !== JSON.stringify(audioBefore?.params ?? null));
+        if (audioChanged && !blocking.some(p => p.startsWith('unknown_media_model:transcription') || p.startsWith('invalid_media_profile:'))) {
+            if (!(await this.llmKeys.isConfigured(audio.provider).catch(() => false))) {
+                warnings.push(`probe_skipped_no_key:${audio.id}`);
+            } else {
+                const probe = await this.probeTranscription(audio);
+                probes.push(probe);
+                if (probe.turn !== 'ok') blocking.push(`probe_failed:${audio.id}:${probe.error ?? 'unknown'}`);
+            }
         }
 
         return {
@@ -393,6 +420,27 @@ export class LlmCatalogService implements OnModuleInit, OnModuleDestroy {
                 out.tools = 'ok';
             }
             return out;
+        } catch (e: any) {
+            const status = e?.status ?? e?.response?.status;
+            return { ...out, error: `${status ? `${status} ` : ''}${String(e?.message ?? e).slice(0, 200)}` };
+        }
+    }
+
+    /** Llamada real de transcripción con el perfil del modelo: un segundo de silencio. El texto puede venir vacío. */
+    async probeTranscription(model: Readonly<MediaModelConfig>): Promise<CatalogProbe> {
+        const out: CatalogProbe = { model: model.id, provider: model.provider, turn: 'failed' };
+        try {
+            const key = await this.llmKeys.getKey(model.provider);
+            if (!key) return { ...out, error: 'no_key' };
+            const { default: OpenAI, toFile } = await import('openai');
+            const client = new OpenAI({ apiKey: key, timeout: PROBE_TIMEOUT_MS, maxRetries: 0 });
+            const file = await toFile(silentWav(), 'probe.wav', { type: 'audio/wav' });
+            const response: any = await withTimeout(
+                client.audio.transcriptions.create({ file, ...transcriptionRequestParams(model.id, model.params, 'es') } as any),
+                PROBE_TIMEOUT_MS,
+            );
+            if (typeof response?.text !== 'string') return { ...out, error: 'no_text_field' };
+            return { ...out, turn: 'ok' };
         } catch (e: any) {
             const status = e?.status ?? e?.response?.status;
             return { ...out, error: `${status ? `${status} ` : ''}${String(e?.message ?? e).slice(0, 200)}` };
@@ -481,7 +529,9 @@ export function modelsToProbe(current: LlmCatalogSnapshot, candidate: LlmCatalog
     return candidate.models.filter(m => {
         if (m.retired || !referenced.has(m.id)) return false;
         const before = catalogModel(m.id, current);
-        return !before || before.retired || before.provider !== m.provider || before.supportsTools !== m.supportsTools || heads.has(m.id);
+        return !before || before.retired || before.provider !== m.provider || before.supportsTools !== m.supportsTools
+            // Un perfil de parámetros distinto es otra llamada: hay que volver a probarla.
+            || JSON.stringify(before.params ?? null) !== JSON.stringify(m.params ?? null) || heads.has(m.id);
     });
 }
 

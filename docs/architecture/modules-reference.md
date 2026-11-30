@@ -1791,6 +1791,7 @@ Technical inventory for 101 API module declaration files, 163 dashboard pages
 | `/admin/settings/integrations/crm` | External CRM connections | Admin | ✅ |
 | `/admin/settings/ai-providers` | LLM API keys | Super admin | ✅ |
 | `/admin/settings/ai-config` | LLM routing config | Super admin | ✅ |
+| `/admin/settings/ai-catalog` | LLM catalogue (ADR-0030): models, prices, chains, roles, drafts, validation, publish, history | Super admin | ✅ |
 | `/admin/settings/channels` | Global channel config | Super admin | ✅ |
 | `/admin/settings/platform` | Maintenance mode | Super admin | ✅ |
 | `/admin/settings/integrations/web-chat/triggers` | Widget proactive trigger editor | Admin | ✅ |

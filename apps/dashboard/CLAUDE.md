@@ -66,6 +66,7 @@ src/
       settings/pipeline/            — Pipeline stages customization (drag-to-reorder)
       settings/fiscal/              — Datos fiscales del tenant (NIT/cédula, DIAN) — feeds el gate collect-before-pay
       settings/ai-config/, settings/ai-providers/ — Config de agente/LLM y proveedores (reemplaza al antiguo `ai/`)
+      settings/ai-catalog/          — Catálogo LLM versionado (ADR-0030): modelos, precios, cadenas y roles; borrador → validar → publicar → historial. Solo super_admin
       settings/integrations/        — crm, slack, webhooks, mcp, reviews, vertical (Toast/Mindbody/Cliniko), web-chat (widget + triggers)
       settings/billing/             — Tenant billing (plan info, ciclo mensual/anual, countdown, upgrade/downgrade, payment history)
       settings/security/            — 2FA + SSO (SAML IdP settings, force-SSO toggle, SP metadata download)

@@ -21,6 +21,7 @@ import {
     BellRing,
     Brain,
     Building2,
+    Layers,
     CalendarCheck,
     Clock,
     Compass,
@@ -176,6 +177,7 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
         items: [
             { key: "aiProviders", href: "/admin/settings/ai-providers", icon: Brain, iconColor: "text-indigo-500", iconBg: "bg-indigo-500/10" },
             { key: "aiConfig", href: "/admin/settings/ai-config", icon: SlidersHorizontal, iconColor: "text-violet-500", iconBg: "bg-violet-500/10" },
+            { key: "aiCatalog", href: "/admin/settings/ai-catalog", icon: Layers, iconColor: "text-sky-500", iconBg: "bg-sky-500/10" },
         ],
     },
     // ── Platform — super_admin only ──

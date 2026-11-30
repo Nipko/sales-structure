@@ -1,6 +1,6 @@
 # 0030 — Catálogo LLM configurable sin desplegar, con promoción por medición
 
-- Estado: aceptada; fases 1 (#416), 2 (#417) y 4 implementadas, fases 3 y 5 pendientes
+- Estado: aceptada; fases 1 (#416), 2 (#417), 3 y 4 implementadas, fase 5 pendiente
 - Fecha: 2026-11-09 · Decide: dueño · Autor: Claude
 - Ámbito: `apps/api` (`ai/router`, `ai/health`, `ai/providers`, `settings`, los servicios con modelo fijo), `apps/dashboard` (`admin/settings/ai-config`), `apps/api/scripts/rehearsal`.
 - Relacionadas: [0026](0026-salud-de-proveedores-llm.md) (salud de proveedores), [0027](0027-costo-llm-cache-y-rechazos.md) (precios de caché), [0028](0028-piso-de-herramientas-dentro-del-plan.md) (piso de herramientas), [0029](0029-migracion-del-catalogo-llm-nov-2026.md) (migración del catálogo).
@@ -241,6 +241,37 @@ Decisiones tomadas al implementarla, que precisan lo de arriba:
     - un juez nuevo (`judge_quality` o `judge_rehearsal`) exige «publicar sin medición», porque cambia la vara con que se mide todo lo demás;
     - los roles auxiliares solo dejan un aviso.
   - **Dónde queda.** La validación guarda en `promotion` las mediciones que usó. Si la tabla no responde, todo cambio de cabeza cuenta como sin medición.
+
+## Implementación de la fase 3 (30-nov-2026)
+
+- **Dónde vive.** `apps/dashboard/src/app/admin/settings/ai-catalog/page.tsx`, en Configuración → IA avanzada, solo `super_admin` (`dashboard-page-access.ts`). Es una página propia y no una pestaña de `ai-config`, que sigue guardando el modelo por defecto, la temperatura y los tokens.
+- **Qué hace.** Muestra la versión activa en solo lectura. Con un borrador (que pide motivo) se editan modelos, precios, nivel, contexto, herramientas, fuente y fecha del precio, retiro, y el orden de cadenas y roles. Guardar, validar, publicar, «publicar sin medición» con motivo, historial y volver a una versión usan los endpoints de la fase 2 sin cambios.
+- **Precios.** La pantalla los muestra y edita en USD por millón de tokens, como los publica cada proveedor; el API los sigue guardando por 1k (`lib/llm-catalog-draft.ts`). Un precio revisado hace más de 30 días se marca.
+- **Lo que no hace.** No registra mediciones (las escribe el runner) ni lanza el banco de pruebas. La lista de proveedores es la del API: uno nuevo sigue exigiendo código.
+
+## Audio, embeddings e imágenes dentro del catálogo (30-nov-2026)
+
+Hasta hoy `whisper-1`, `text-embedding-3-small`, el precio del audio y el costo por imagen eran literales en `audio-transcription.service`, `knowledge.service`, `feature-requests.service` e `image-vision.service`, y el orden de proveedores de visión estaba escrito en ese último.
+
+- **Sección `media` del snapshot**, aparte de `models`: `transcription[]` (USD por minuto), `embedding[]` (USD por 1k tokens y dimensiones) e `imageCostUsd` (USD por imagen, por modelo). Va aparte porque el router, la sonda de salud, la firma de ruteo y los planes de certificación recorren `models` y suponen un modelo de chat. Cambiar un precio de `media` no cambia la firma de ruteo ni invalida ensayos.
+- **Rol nuevo `vision_budget`.** `image-vision.service` usa el primer modelo con clave de `vision` (planes tier_1/2) o de `vision_budget` (tier_3/4). La semilla conserva el orden que el servicio tenía escrito: xAI, OpenAI, Google para los primeros y Google, xAI, OpenAI para los segundos. Reordenar es ahora una publicación.
+- **Validaciones nuevas** (`catalogIntegrityProblems`): cada modelo de los roles de visión necesita costo por imagen y un proveedor con adaptador de visión; audio y embeddings necesitan precio, fuente y fecha, y ser un modelo cuya llamada está escrita en el servicio (`isKnownMediaModel`, la misma regla que `modelFamily`); el embedding debe dar 1536 dimensiones.
+- **El modelo de embeddings no se cambia desde el panel.** `validate` bloquea con `embedding_head_change_requires_reembedding`: todos los vectores guardados salieron del modelo activo. Cambiarlo es una migración con recálculo, no una edición del catálogo.
+- **Versiones anteriores.** Un snapshot guardado sin `media` ni `vision_budget` se completa con la semilla al leerlo, limitado a los modelos que esa versión tiene.
+- **Costo real de medios.** El presupuesto diario (`media:cost:*`) sigue en centavos enteros redondeados hacia arriba: es un tope y reserva antes de llamar. Para reportar se agrega `media:stats:*:cost_micro_usd` con el costo real; el reporte de uso lo prefiere y cae a `cost_cents` en los días anteriores. Antes, una imagen de $0,0002 figuraba como $0,01.
+- **Lo que sigue exigiendo código.** Un proveedor de audio o embeddings que no sea OpenAI.
+
+## Perfil de parámetros como dato (30-nov-2026)
+
+La regla 1 de §4 decía que un modelo de una familia desconocida exige código. Deja de ser así.
+
+- **`params` en el modelo.** Tres campos: `maxTokensParam` (`max_tokens` o `max_completion_tokens`), `reasoning` (cómo se pide el razonamiento mínimo: nada, `reasoning_effort: none`, `thinking: disabled`, `thinking: between_tools`, `thinkingLevel: minimal` o `thinkingBudget: 0`) y `sampling` (si acepta `temperature`). Sin `params` rige el perfil de la familia, que es el comportamiento anterior sin cambios (`builtInParamProfile`).
+- **Qué puede declarar cada proveedor.** Solo lo que su adaptador sabe mandar (`PROVIDER_PARAM_OPTIONS`). Un perfil fuera de eso bloquea con `invalid_param_profile`.
+- **Regla 1, nueva.** `unknown_family` bloquea solo si el modelo no declara perfil. Con perfil, quien decide es la llamada real de la validación (regla 3), que sale con el perfil del borrador (`withParamProfiles`) y se repite cada vez que el perfil cambia.
+- **Audio.** `media.transcription[].params` declara el formato de respuesta (`verbose_json` o `json`) y cómo va el idioma (`language`, `languages` o nada). Un modelo de audio nuevo o con otro perfil se valida con una transcripción real de un segundo de silencio. Así `gpt-transcribe` puede reemplazar a `whisper-1` desde el panel antes del 26-feb-2027. Embeddings no tiene perfil: su modelo no se cambia desde el panel.
+- **Panel.** Columna «Parámetros de llamada» en modelos y en audio: automático o declarado. En audio se agregan, reordenan y quitan modelos.
+- **Sin verificar contra una API real.** No hay claves en el entorno donde se escribió esto. Los perfiles de familia son los medidos el 9-nov (ADR-0029); los parámetros reales de `gpt-transcribe` y de cualquier modelo nuevo los comprueba la validación al publicarlos.
+- **Lo que sigue exigiendo código.** Un parámetro que ninguna opción cubre (otro nombre de campo, otra API como Responses de OpenAI) y un proveedor nuevo.
 
 ## Consecuencias
 

@@ -3,6 +3,8 @@ import { RedisService } from '../redis/redis.service';
 import { TenantThrottleService } from '../throttle/tenant-throttle.service';
 import type { MediaProcessingLimits } from '@parallext/shared';
 import { createHash } from 'crypto';
+import { transcriptionModel } from '../ai/router/llm-catalog';
+import { wholeCentsUsd } from './media-cost';
 
 const DEFAULT_LIMITS: MediaProcessingLimits = {
     audioPerMonth: 0,
@@ -69,10 +71,11 @@ export class MediaThrottleService {
         ];
         const finite = (value: number) => Number.isFinite(value) ? Math.max(0, Math.floor(value)) : -1;
         const monthlyLimit = mediaType === 'audio' ? limits.audioPerMonth : limits.imagePerMonth;
-        // Whisper is $0.006/min = one cent per 100 seconds after provider
-        // rounding. Vision providers currently all settle to one cent.
+        // Worst case in whole cents: the longest audio the plan accepts at the
+        // catalogue's per-minute rate, or one cent for an image (every vision
+        // model settles to one cent after rounding up).
         const reservedCost = mediaType === 'audio'
-            ? Math.max(1, Math.ceil(limits.maxAudioDurationSec / 100))
+            ? Math.max(1, wholeCentsUsd((limits.maxAudioDurationSec / 60) * (transcriptionModel().costPerMinuteUsd ?? 0)))
             : 1;
         const ttl = 35 * 24 * 60 * 60;
         const result = await this.redis.getClient().eval(

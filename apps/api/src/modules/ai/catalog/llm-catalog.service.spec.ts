@@ -369,5 +369,8 @@ describe('LlmCatalogService (ADR-0030 fase 2)', () => {
         expect(modelsToProbe(base, unreferenced)).toEqual([]);
         const toolsChanged = parse(edited(c => { c.models.find(m => m.id === 'deepseek-flash')!.supportsTools = false; }));
         expect(modelsToProbe(base, toolsChanged).map(m => m.id)).toEqual(['deepseek-flash']);
+        // Un perfil de parámetros distinto es otra llamada.
+        const profileChanged = parse(edited(c => { (c.models.find(m => m.id === 'grok-4.3') as any).params = { maxTokensParam: 'max_tokens', reasoning: 'none', sampling: true }; }));
+        expect(modelsToProbe(base, profileChanged).map(m => m.id)).toEqual(['grok-4.3']);
     });
 });

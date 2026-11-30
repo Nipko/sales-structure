@@ -2108,6 +2108,10 @@
         "label": "Config IA",
         "description": "Modèle par défaut, tier et comportement"
       },
+      "aiCatalog": {
+        "label": "Catalogue de modèles",
+        "description": "Modèles, prix, ordre de secours et rôles, sans déploiement"
+      },
       "channelConfig": {
         "label": "Config canaux",
         "description": "Identifiants et numéros de téléphone"
@@ -16295,6 +16299,234 @@
       "topErrorLine": "{calls} appels · {tenants} tenants",
       "noErrors": "Aucune erreur sur la période.",
       "noData": "Aucun appel sur la période."
+    }
+  },
+  "aiCatalog": {
+    "title": "Catalogue des modèles d'IA",
+    "subtitle": "Quels modèles existent, combien ils coûtent, dans quel ordre ils répondent et lequel remplit chaque rôle. Les changements se préparent dans un brouillon, se valident par un appel réel et, une fois publiés, s'appliquent en quelques secondes, sans déploiement.",
+    "loading": "Chargement du catalogue…",
+    "tabs": {
+      "models": "Modèles et prix",
+      "routing": "Chaînes et rôles",
+      "media": "Audio, embeddings et images",
+      "history": "Historique",
+      "measurements": "Mesures"
+    },
+    "status": {
+      "active": "Version active : {version}",
+      "draft": "Brouillon {version}",
+      "unsaved": "modifications non enregistrées",
+      "sameAsSeed": "Identique à la configuration de base du code.",
+      "differsFromSeed": "Diffère de la configuration de base du code."
+    },
+    "actions": {
+      "createDraft": "Créer un brouillon",
+      "save": "Enregistrer le brouillon",
+      "validate": "Valider",
+      "publish": "Publier",
+      "restore": "Revenir à cette version",
+      "confirm": "Confirmer",
+      "dismiss": "Fermer",
+      "remove": "Retirer",
+      "addModel": "Ajouter un modèle"
+    },
+    "draft": {
+      "reasonLabel": "Motif du changement",
+      "reasonPlaceholder": "Motif du changement (obligatoire)",
+      "readOnlyHint": "Vous consultez la version active. Pour modifier quelque chose, créez un brouillon avec le motif du changement."
+    },
+    "publish": {
+      "unmeasured": "Publier sans mesure",
+      "unmeasuredHint": "Uniquement en cas d'urgence : permet de changer le modèle qui répond en premier sans mesure à l'appui. C'est signalé dans l'historique.",
+      "reasonPlaceholder": "Motif de la publication sans mesure (obligatoire)"
+    },
+    "notices": {
+      "draftCreated": "Brouillon créé.",
+      "draftSaved": "Brouillon enregistré.",
+      "validationPassed": "La validation est réussie : la publication est possible.",
+      "validationFailed": "La validation a trouvé des blocages. Consultez-les ci-dessous.",
+      "published": "Publié. Effectif dans quelques secondes.",
+      "restored": "Version restaurée et publiée."
+    },
+    "errors": {
+      "generic": "L'action n'a pas pu être effectuée.",
+      "load": "Le catalogue n'a pas pu être chargé."
+    },
+    "validation": {
+      "valid": "Validation réussie",
+      "invalid": "Validation avec blocages",
+      "checkedAt": "Vérifié le {date} par rapport à la version {version}",
+      "blocking": "Blocages (empêchent la publication)",
+      "warnings": "Avertissements",
+      "headChanges": "Changements de modèle qui répond en premier",
+      "probes": "Appels réels de test",
+      "probeTools": "outils",
+      "probe": {
+        "ok": "réussi",
+        "failed": "échoué"
+      }
+    },
+    "models": {
+      "columns": {
+        "model": "Modèle",
+        "provider": "Fournisseur",
+        "tier": "Niveau",
+        "priceIn": "Entrée",
+        "priceCached": "Cache lu",
+        "priceCacheWrite": "Cache écrit",
+        "priceOut": "Sortie",
+        "context": "Contexte (tokens)",
+        "tools": "Outils",
+        "source": "Source du prix",
+        "checked": "Prix vérifié",
+        "measured": "Dernière mesure",
+        "uses": "Utilisé dans",
+        "retired": "Retiré",
+        "params": "Paramètres d'appel"
+      },
+      "sourceLink": "Voir la source",
+      "stalePrice": "Vérifié il y a {days} jours",
+      "priceNote": "Prix en USD par million de tokens, relevés sur la page officielle du fournisseur."
+    },
+    "tiers": {
+      "tier_1_premium": "Premium",
+      "tier_2_standard": "Standard",
+      "tier_3_efficient": "Efficace",
+      "tier_4_budget": "Économique"
+    },
+    "routing": {
+      "chainsTitle": "Chaînes de réponse",
+      "chainsHint": "Pour chaque type de tour, le premier modèle répond et les suivants servent de secours, dans l'ordre.",
+      "rolesTitle": "Rôles auxiliaires",
+      "rolesHint": "Tâches internes qui demandent un rôle plutôt qu'un modèle. Le premier de la liste répond.",
+      "head": "Répond en premier",
+      "emptyList": "Liste vide : impossible de publier ainsi.",
+      "addModel": "Ajouter un modèle…",
+      "moveUp": "Monter {model}",
+      "moveDown": "Descendre {model}",
+      "removeFrom": "Retirer {model}"
+    },
+    "chains": {
+      "conversation": {
+        "label": "Conversation",
+        "description": "Réponse de l'agent au client lorsqu'aucun outil n'est en jeu."
+      },
+      "tool_calling": {
+        "label": "Outils",
+        "description": "Tours avec réservations, consultations ou écritures via des outils."
+      },
+      "classify": {
+        "label": "Classification",
+        "description": "Triage de sécurité, vérificateur de preuves et autres décisions courtes avant la réponse."
+      }
+    },
+    "roles": {
+      "aux_reasoning": {
+        "label": "Raisonnement auxiliaire",
+        "description": "Copilote, console de l'agent, transfert, interprète d'intention, relance et extraction de l'onboarding."
+      },
+      "aux_cheap": {
+        "label": "Auxiliaire économique",
+        "description": "Résumés de CRM : gros volume et faible risque."
+      },
+      "judge_rehearsal": {
+        "label": "Juge de la répétition",
+        "description": "Note les répétitions. Il ne peut pas être le modèle qui répond en premier."
+      },
+      "judge_quality": {
+        "label": "Juge de qualité",
+        "description": "Note la qualité et les certifications."
+      },
+      "vision": {
+        "label": "Images",
+        "description": "Décrit les images du client pour les forfaits de niveau premium et standard. Le premier dont la clé est configurée est utilisé."
+      },
+      "vision_budget": {
+        "label": "Images (forfaits économiques)",
+        "description": "Le même travail pour les forfaits de niveau efficace et économique. Le premier dont la clé est configurée est utilisé."
+      }
+    },
+    "history": {
+      "columns": {
+        "version": "Version",
+        "status": "État",
+        "reason": "Motif",
+        "created": "Créée",
+        "published": "Publiée",
+        "action": "Action"
+      },
+      "status": {
+        "draft": "Brouillon",
+        "active": "Active",
+        "superseded": "Remplacée"
+      },
+      "unmeasured": "Sans mesure",
+      "restoreReason": "Motif du retour",
+      "empty": "Aucune version enregistrée pour le moment."
+    },
+    "measurements": {
+      "columns": {
+        "model": "Modèle",
+        "bench": "Banc de test",
+        "result": "Réussites",
+        "rate": "Taux",
+        "costPerCase": "Coût par cas",
+        "version": "Version mesurée",
+        "measured": "Mesuré"
+      },
+      "empty": "Aucune mesure enregistrée pour le moment.",
+      "note": "Les mesures sont enregistrées par le processus de test. Changer le modèle qui répond en premier exige une mesure de moins de 14 jours."
+    },
+    "benches": {
+      "rehearsal_7t": "Répétition sur 7 entreprises",
+      "signed_confirmation": "Confirmation signée",
+      "classify_verifier": "Vérificateur de classification"
+    },
+    "media": {
+      "inUse": "Utilisé",
+      "transcription": {
+        "title": "Transcription audio",
+        "hint": "Convertit en texte les notes vocales du client.",
+        "price": "USD par minute",
+        "note": "Un nouveau modèle audio s'ajoute ici en déclarant ses paramètres. La validation effectue une vraie transcription de test ; si l'API les refuse, la publication est impossible."
+      },
+      "embedding": {
+        "title": "Embeddings",
+        "hint": "Convertit les connaissances de l'entreprise en vecteurs pour la recherche.",
+        "price": "USD par million de tokens",
+        "dimensions": "Dimensions",
+        "note": "Ce modèle ne peut pas être changé ici : tous les vecteurs enregistrés ont été calculés avec lui, et un autre modèle obligerait à recalculer toute la base de connaissances."
+      },
+      "image": {
+        "title": "Coût par image",
+        "hint": "Estimation du coût de description d'une image avec chaque modèle des rôles d'images.",
+        "price": "USD par image",
+        "missing": "Manquant",
+        "note": "Chaque modèle des rôles d'images a besoin de cette donnée avant de publier."
+      }
+    },
+    "params": {
+      "auto": "Automatique (selon la famille)",
+      "custom": "Déclaré",
+      "maxTokens": "Champ du plafond de sortie",
+      "reasoningLabel": "Raisonnement minimal",
+      "sampling": "Accepte la température",
+      "noSampling": "N'accepte pas la température",
+      "responseFormat": "Format de réponse",
+      "languageLabel": "Envoi de la langue",
+      "reasoning": {
+        "none": "Ne rien envoyer",
+        "effort_none": "reasoning_effort: none",
+        "thinking_disabled": "thinking: disabled",
+        "thinking_between_tools": "thinking: between_tools",
+        "thinking_level_minimal": "thinkingLevel: minimal",
+        "thinking_budget_zero": "thinkingBudget: 0"
+      },
+      "language": {
+        "language": "Un code (language)",
+        "languages": "Liste de codes (languages)",
+        "none": "Ne pas envoyer la langue"
+      }
     }
   }
 }

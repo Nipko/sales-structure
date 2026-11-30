@@ -1,6 +1,7 @@
 import {
     anthropicAcceptsSampling, anthropicRequestParams, anthropicThinkingParam, deepseekChatExtras, geminiThinkingConfig,
-    isOpenAIReasoningModel, modelFamily, openAIChatParams, xaiChatParams,
+    builtInParamProfile, isOpenAIReasoningModel, modelFamily, openAIChatParams, paramProfileProblems, resolveParamProfile,
+    setParamProfileLookup, withParamProfiles, xaiChatParams,
 } from './model-request-params';
 
 // Cada caso reproduce una respuesta real de la API del 9-nov-2026 (ADR-0029).
@@ -56,6 +57,64 @@ describe('model-request-params', () => {
         expect(geminiThinkingConfig('gemini-3.5-flash-lite')).toEqual({ thinkingLevel: 'minimal' });
     });
 
+    describe('perfil de parámetros como dato (ADR-0030, paso 3)', () => {
+        afterEach(() => setParamProfileLookup(() => undefined));
+
+        it('sin perfil declarado rige el de la familia: el mismo comportamiento de antes', () => {
+            expect(builtInParamProfile('openai', 'gpt-6-luna')).toEqual({ maxTokensParam: 'max_completion_tokens', reasoning: 'effort_none', sampling: true });
+            expect(builtInParamProfile('openai', 'gpt-4.1-mini')).toEqual({ maxTokensParam: 'max_tokens', reasoning: 'none', sampling: true });
+            expect(builtInParamProfile('anthropic', 'claude-haiku-5-5')).toEqual({ reasoning: 'thinking_disabled', sampling: false });
+            expect(builtInParamProfile('anthropic', 'claude-sonnet-5-5')).toEqual({ reasoning: 'thinking_between_tools', sampling: false });
+            expect(builtInParamProfile('deepseek', 'deepseek-reasoner').reasoning).toBe('none');
+            expect(resolveParamProfile('xai', 'grok-4.3')).toEqual(builtInParamProfile('xai', 'grok-4.3'));
+        });
+
+        it('un modelo de una familia desconocida usa el perfil que declara el catálogo', () => {
+            // gpt-7 no encaja en ninguna regla: por familia saldría con max_tokens y sin apagar el razonamiento.
+            expect(openAIChatParams('gpt-7-luna', { temperature: 0, maxTokens: 50 })).toEqual({ temperature: 0, max_tokens: 50 });
+            setParamProfileLookup(id => (id === 'gpt-7-luna' ? { maxTokensParam: 'max_completion_tokens', reasoning: 'effort_none', sampling: true } : undefined));
+            expect(openAIChatParams('gpt-7-luna', { temperature: 0, maxTokens: 50 })).toEqual({ reasoning_effort: 'none', temperature: 0, max_completion_tokens: 50 });
+            // Los demás modelos no cambian.
+            expect(openAIChatParams('gpt-4.1-mini', { maxTokens: 9 })).toEqual({ temperature: 0.7, max_tokens: 9 });
+        });
+
+        it('el perfil declarado manda sobre la familia en cada proveedor', () => {
+            const declared: Record<string, any> = {
+                'claude-sonnet-6-0': { reasoning: 'thinking_disabled', sampling: true },
+                'grok-5': { maxTokensParam: 'max_tokens', reasoning: 'none', sampling: true },
+                'deepseek-v5': { maxTokensParam: 'max_tokens', reasoning: 'none', sampling: true },
+                'gemini-4-flash': { reasoning: 'thinking_budget_zero', sampling: true },
+            };
+            setParamProfileLookup(id => declared[id]);
+            expect(anthropicRequestParams('claude-sonnet-6-0', { temperature: 0.2 })).toEqual({ temperature: 0.2, thinking: { type: 'disabled' } });
+            expect(xaiChatParams('grok-5', { maxTokens: 5 })).toEqual({ temperature: 0.7, max_tokens: 5 });
+            expect(deepseekChatExtras('deepseek-v5')).toEqual({});
+            expect(geminiThinkingConfig('gemini-4-flash')).toEqual({ thinkingBudget: 0 });
+        });
+
+        it('withParamProfiles: la validación de un borrador ve sus perfiles sin cambiar los que rigen', async () => {
+            const draft = (id: string) => (id === 'gpt-6-luna' ? { maxTokensParam: 'max_tokens' as const, reasoning: 'none' as const, sampling: true } : undefined);
+            const inside = await withParamProfiles(draft, async () => {
+                await Promise.resolve();
+                return openAIChatParams('gpt-6-luna', { maxTokens: 3 });
+            });
+            expect(inside).toEqual({ temperature: 0.7, max_tokens: 3 });
+            expect(openAIChatParams('gpt-6-luna', { maxTokens: 3 })).toEqual({ reasoning_effort: 'none', temperature: 0.7, max_completion_tokens: 3 });
+        });
+
+        it('paramProfileProblems: sólo lo que el adaptador de ese proveedor sabe mandar', () => {
+            expect(paramProfileProblems('openai', { maxTokensParam: 'max_completion_tokens', reasoning: 'effort_none', sampling: true })).toEqual([]);
+            expect(paramProfileProblems('anthropic', { reasoning: 'thinking_between_tools', sampling: false })).toEqual([]);
+            expect(paramProfileProblems('google', { reasoning: 'thinking_level_minimal', sampling: true })).toEqual([]);
+            expect(paramProfileProblems('openai', { reasoning: 'thinking_disabled', sampling: false, otro: 1 }))
+                .toEqual(['unknown_field:otro', 'reasoning:thinking_disabled', 'sampling_not_configurable', 'maxTokensParam:undefined']);
+            expect(paramProfileProblems('anthropic', { maxTokensParam: 'max_tokens', reasoning: 'none', sampling: 'si' }))
+                .toEqual(['sampling', 'maxTokensParam_not_applicable']);
+            expect(paramProfileProblems('mistral', { reasoning: 'none', sampling: true })).toEqual(['unknown_provider']);
+            expect(paramProfileProblems('xai', null)).toEqual(['not_object']);
+        });
+    });
+
     describe('modelFamily (ADR-0030)', () => {
         it('reconoce las familias verificadas', () => {
             expect(modelFamily('openai', 'gpt-6-luna')).toBe('openai_reasoning');
@@ -69,7 +128,7 @@ describe('model-request-params', () => {
             expect(modelFamily('xai', 'grok-4.3')).toBe('xai_reasoning');
             expect(modelFamily('deepseek', 'deepseek-flash')).toBe('deepseek');
         });
-        it('una familia nueva o un proveedor equivocado es unknown: requiere código', () => {
+        it('una familia nueva o un proveedor equivocado es unknown: entra sólo si declara su perfil', () => {
             expect(modelFamily('openai', 'gpt-7-luna')).toBe('unknown');
             expect(modelFamily('openai', 'gpt-60')).toBe('unknown');
             expect(modelFamily('google', 'gemini-4-flash')).toBe('unknown');

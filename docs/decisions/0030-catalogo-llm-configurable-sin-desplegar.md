@@ -1,6 +1,6 @@
 # 0030 — Catálogo LLM configurable sin desplegar, con promoción por medición
 
-- Estado: aceptada; fases 1 (#416), 2 (#417), 3 y 4 implementadas, fase 5 pendiente
+- Estado: aceptada; fases 1 (#416), 2 (#417), 3 (#441), 4 (#418) y 5 implementadas
 - Fecha: 2026-11-09 · Decide: dueño · Autor: Claude
 - Ámbito: `apps/api` (`ai/router`, `ai/health`, `ai/providers`, `settings`, los servicios con modelo fijo), `apps/dashboard` (`admin/settings/ai-config`), `apps/api/scripts/rehearsal`.
 - Relacionadas: [0026](0026-salud-de-proveedores-llm.md) (salud de proveedores), [0027](0027-costo-llm-cache-y-rechazos.md) (precios de caché), [0028](0028-piso-de-herramientas-dentro-del-plan.md) (piso de herramientas), [0029](0029-migracion-del-catalogo-llm-nov-2026.md) (migración del catálogo).
@@ -286,6 +286,19 @@ La regla 1 de §4 decía que un modelo de una familia desconocida exige código.
 - **Audio.** Un proveedor declarado también puede transcribir (mismo protocolo en otra URL), y `audio-transcription.service` prueba los modelos de `media.transcription` en orden: si el primero falla, sigue el siguiente. Antes OpenAI era punto único de falla para el audio.
 - **Sin verificar contra una API real.** Ningún proveedor declarado se ha llamado todavía: no hay claves en el entorno de desarrollo. La primera validación de un borrador con Bedrock o Groq es la prueba.
 - **Lo que sigue exigiendo código.** Un proveedor con otro protocolo (como los de Anthropic y Google, que ya tienen adaptador) y la visión con un proveedor declarado.
+
+## Implementación de la fase 5: vigilancia diaria (30-nov-2026)
+
+- **Qué hace.** `LlmCatalogWatchService` corre una vez al día (09:17 UTC, con candado: API y worker comparten el módulo). Lee la lista de modelos de cada proveedor con clave —incluidos los declarados en `providers`— y arma un informe con `buildWatchReport` (`ai/catalog/catalog-watch.ts`, función pura). Nunca edita el catálogo.
+- **Cuatro hallazgos.**
+  - *Faltan*: un modelo en uso (cadena, rol o medios) que el proveedor ya no lista. Una instantánea con fecha (`claude-haiku-5-5-20261007`) cuenta como el mismo modelo.
+  - *Por retirarse*: modelos con `retiresAt` a 60 días o menos, o ya vencida. `retiresAt` es un campo nuevo, opcional, en modelos de chat y de medios, porque las listas de los proveedores no traen fechas. La semilla lo trae para `whisper-1` (26-feb-2027).
+  - *Precios por revisar*: `priceCheckedAt` con más de 30 días o sin fecha.
+  - *Candidatos*: modelos de chat que el proveedor lista y el catálogo no tiene, con la marca de si su familia es conocida o hay que declarar sus parámetros. Máximo 30 por proveedor.
+- **Una lista que falla no es un hallazgo.** Error HTTP, tiempo agotado o lista vacía dejan al proveedor como «no se pudo leer» y no producen faltantes ni candidatos.
+- **Avisos.** Por el canal de ADR-0026 (`LlmProviderHealthService.alertCatalog`): faltante cada 3 días mientras siga, retiro cada 7 (crítico a 14 días o menos), candidatos una vez por modelo nuevo, precios cada 7 días. Candidatos y precios no abren incidente.
+- **Dónde se ve.** `GET admin/llm-catalog/watch` devuelve el último informe (Redis, 8 días) y `POST admin/llm-catalog/watch/run` revisa en el momento sin mandar avisos. En el panel es la pestaña «Vigilancia», con un contador de lo que requiere acción.
+- **Sin verificar contra una API real.** Las rutas de listado de cada proveedor (`/v1/models` y equivalentes) no se han llamado desde este código: no hay claves en el entorno de desarrollo. Si una devuelve otra forma, ese proveedor aparece como «no se pudo leer» y el resto sigue.
 
 ## Consecuencias
 

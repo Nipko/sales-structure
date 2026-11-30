@@ -115,6 +115,8 @@ export interface CatalogModel {
     priceSourceUrl?: string;
     priceCheckedAt?: string;
     retired?: boolean;
+    /** ISO date the provider shuts the model down, when announced. */
+    retiresAt?: string;
 }
 
 /** Audio transcription and embedding models: priced per minute and per token, outside the chat models. */
@@ -126,6 +128,8 @@ export interface CatalogMediaModel {
     dimensions?: number;
     /** Transcription only. */
     params?: TranscriptionParamProfile;
+    /** ISO date the provider shuts the model down, when announced. */
+    retiresAt?: string;
     priceSourceUrl?: string;
     priceCheckedAt?: string;
 }
@@ -154,6 +158,23 @@ export interface CatalogValidation {
     headChanges: string[];
     unmeasured: boolean;
     probes: Array<{ model: string; provider: string; turn: "ok" | "failed"; tools?: "ok" | "failed"; error?: string }>;
+}
+
+/** The latest report of the daily watch of the providers' model lists. */
+export interface CatalogWatchReport {
+    checkedAt: string;
+    catalogVersion: string;
+    providers: Array<{ provider: string; ok: boolean; listed: number; error?: string }>;
+    missing: Array<{ provider: string; model: string; uses: string[] }>;
+    candidates: Array<{ provider: string; model: string; needsProfile: boolean }>;
+    candidatesOmitted: number;
+    stalePrices: Array<{ model: string; priceCheckedAt: string | null; days: number | null }>;
+    retiring: Array<{ model: string; retiresAt: string; days: number }>;
+}
+
+/** How many findings of a report need someone to act (candidates are only information). */
+export function watchAttentionCount(report: CatalogWatchReport | null): number {
+    return report ? report.missing.length + report.retiring.length + report.stalePrices.length : 0;
 }
 
 export interface CatalogVersionSummary {

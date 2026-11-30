@@ -13,6 +13,7 @@ import { LlmProviderProbeService } from './health/llm-provider-probe.service';
 import { LlmCatalogService } from './catalog/llm-catalog.service';
 import { LlmMeasurementService } from './catalog/llm-measurement.service';
 import { LlmCatalogController } from './llm-catalog.controller';
+import { LlmCatalogWatchService } from './catalog/llm-catalog-watch.service';
 
 @Module({
     imports: [SettingsModule],
@@ -29,6 +30,7 @@ import { LlmCatalogController } from './llm-catalog.controller';
         LlmProviderProbeService,
         LlmCatalogService,
         LlmMeasurementService,
+        LlmCatalogWatchService,
         {
             provide: 'LLM_PROVIDERS',
             useFactory: (openai: OpenAIProvider, anthropic: AnthropicProvider, gemini: GeminiProvider, deepseek: DeepSeekProvider, xai: XAIProvider) => [openai, anthropic, gemini, deepseek, xai],

@@ -16310,6 +16310,7 @@
       "routing": "Chaînes et rôles",
       "media": "Audio, embeddings et images",
       "providers": "Fournisseurs",
+      "watch": "Veille",
       "history": "Historique",
       "measurements": "Mesures"
     },
@@ -16383,7 +16384,8 @@
         "measured": "Dernière mesure",
         "uses": "Utilisé dans",
         "retired": "Retiré",
-        "params": "Paramètres d'appel"
+        "params": "Paramètres d'appel",
+        "retiresAt": "Retiré le"
       },
       "sourceLink": "Voir la source",
       "stalePrice": "Vérifié il y a {days} jours",
@@ -16549,6 +16551,43 @@
       "add": "Ajouter un fournisseur",
       "empty": "Aucun fournisseur ajouté.",
       "keyNote": "La clé est enregistrée chiffrée et immédiatement, hors du brouillon. L'URL doit être en HTTPS et publique. Un fournisseur utilisé ne peut pas être retiré."
+    },
+    "watch": {
+      "title": "Veille des fournisseurs",
+      "checkedAt": "Dernière vérification : {date}, par rapport à la version {version}",
+      "never": "Aucune vérification n'a encore été faite.",
+      "runNow": "Vérifier maintenant",
+      "ran": "Vérification terminée.",
+      "hint": "Une fois par jour, la liste des modèles de chaque fournisseur disposant d'une clé est lue et comparée au catalogue. La vérification ne change rien : elle informe et alerte seulement.",
+      "noProviders": "Aucun fournisseur n'a de clé configurée.",
+      "listed": "{count} modèles listés",
+      "listFailed": "la liste n'a pas pu être lue ({error})",
+      "missing": {
+        "title": "Modèles utilisés que le fournisseur ne liste plus",
+        "hint": "C'est souvent le signe qui précède l'arrêt du modèle. Rétrogradez-le ou retirez-le dans un brouillon.",
+        "empty": "Tous les modèles utilisés figurent encore dans les listes."
+      },
+      "retiring": {
+        "title": "Modèles bientôt retirés",
+        "hint": "D'après la date de retrait de chaque modèle dans le catalogue. L'alerte commence 60 jours avant.",
+        "empty": "Aucun modèle n'a de date de retrait proche.",
+        "inDays": "retiré le {date}, dans {days} jours",
+        "past": "sa date de retrait ({date}) est dépassée"
+      },
+      "stale": {
+        "title": "Prix à vérifier",
+        "hint": "Prix que personne n'a vérifiés depuis plus de 30 jours sur la page officielle du fournisseur.",
+        "empty": "Tous les prix ont été vérifiés au cours des 30 derniers jours.",
+        "noDate": "sans date de vérification"
+      },
+      "candidates": {
+        "title": "Nouveaux modèles des fournisseurs",
+        "hint": "Ils figurent dans la liste du fournisseur et pas dans le catalogue. Ce sont des candidats à évaluer : les ajouter reste votre décision.",
+        "empty": "Aucun nouveau modèle.",
+        "needsProfile": "ses paramètres doivent être déclarés",
+        "knownFamily": "famille connue",
+        "omitted": "Et {count} autres non affichés."
+      }
     }
   }
 }

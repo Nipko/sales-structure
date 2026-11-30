@@ -16310,6 +16310,7 @@
       "routing": "Cadeias e funções",
       "media": "Áudio, embeddings e imagens",
       "providers": "Provedores",
+      "watch": "Vigilância",
       "history": "Histórico",
       "measurements": "Medições"
     },
@@ -16383,7 +16384,8 @@
         "measured": "Última medição",
         "uses": "Usado em",
         "retired": "Retirado",
-        "params": "Parâmetros da chamada"
+        "params": "Parâmetros da chamada",
+        "retiresAt": "Será retirado"
       },
       "sourceLink": "Ver fonte",
       "stalePrice": "Revisado há {days} dias",
@@ -16549,6 +16551,43 @@
       "add": "Adicionar provedor",
       "empty": "Não há provedores adicionados.",
       "keyNote": "A chave é salva criptografada e de imediato, fora do rascunho. A URL deve ser HTTPS e pública. Um provedor em uso não pode ser removido."
+    },
+    "watch": {
+      "title": "Vigilância de provedores",
+      "checkedAt": "Última revisão: {date}, contra a versão {version}",
+      "never": "Ainda não foi feita nenhuma revisão.",
+      "runNow": "Revisar agora",
+      "ran": "Revisão concluída.",
+      "hint": "Uma vez por dia a lista de modelos de cada provedor com chave é lida e comparada com o catálogo. A revisão não muda nada: só informa e avisa.",
+      "noProviders": "Nenhum provedor tem chave configurada.",
+      "listed": "{count} modelos listados",
+      "listFailed": "não foi possível ler a lista ({error})",
+      "missing": {
+        "title": "Modelos em uso que o provedor não lista mais",
+        "hint": "Costuma ser o sinal anterior ao modelo parar de responder. Rebaixe-o ou retire-o em um rascunho.",
+        "empty": "Todos os modelos em uso continuam nas listas."
+      },
+      "retiring": {
+        "title": "Modelos prestes a ser retirados",
+        "hint": "Conforme a data de retirada que cada modelo tem no catálogo. O aviso começa 60 dias antes.",
+        "empty": "Nenhum modelo tem data de retirada próxima.",
+        "inDays": "será retirado em {date}, em {days} dias",
+        "past": "sua data de retirada ({date}) já passou"
+      },
+      "stale": {
+        "title": "Preços a revisar",
+        "hint": "Preços que ninguém verificou há mais de 30 dias na página oficial do provedor.",
+        "empty": "Todos os preços foram revisados nos últimos 30 dias.",
+        "noDate": "sem data de revisão"
+      },
+      "candidates": {
+        "title": "Modelos novos dos provedores",
+        "hint": "Estão na lista do provedor e não no catálogo. São candidatos para avaliar: adicioná-los é decisão sua.",
+        "empty": "Não há modelos novos.",
+        "needsProfile": "é preciso declarar seus parâmetros",
+        "knownFamily": "família conhecida",
+        "omitted": "E mais {count} que não são mostrados."
+      }
     }
   }
 }

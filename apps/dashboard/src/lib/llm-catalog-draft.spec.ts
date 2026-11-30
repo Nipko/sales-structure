@@ -15,6 +15,7 @@ import {
     providerUseCount,
     sameContent,
     visionModels,
+    watchAttentionCount,
     type CatalogContent,
     type CatalogMeasurement,
 } from "./llm-catalog-draft";
@@ -98,6 +99,17 @@ describe("LLM catalogue draft helpers", () => {
         expect(apiKeyField("groq")).toBe("llm.custom_groq_api_key");
         expect(apiKeyField("google")).toBe("llm.google_ai_api_key");
         expect(apiKeyField("xai")).toBe("llm.xai_api_key");
+    });
+
+    it("counts the watch findings that need action, not the candidates", () => {
+        expect(watchAttentionCount(null)).toBe(0);
+        expect(watchAttentionCount({
+            checkedAt: "2026-12-05T09:17:00Z", catalogVersion: "4", providers: [], candidatesOmitted: 0,
+            missing: [{ provider: "openai", model: "a", uses: ["chain:conversation"] }],
+            candidates: [{ provider: "openai", model: "new", needsProfile: true }, { provider: "openai", model: "new2", needsProfile: false }],
+            stalePrices: [{ model: "a", priceCheckedAt: null, days: null }, { model: "b", priceCheckedAt: "2026-10-01", days: 65 }],
+            retiring: [{ model: "b", retiresAt: "2027-01-01", days: 27 }],
+        })).toBe(4);
     });
 
     it("computes the age of a price check and rejects a malformed date", () => {

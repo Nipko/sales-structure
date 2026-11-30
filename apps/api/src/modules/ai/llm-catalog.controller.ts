@@ -7,6 +7,7 @@ import { auditActor } from '../../common/utils/audit-actor.util';
 import { catalogContent, SEED_LLM_CATALOG, sameCatalogContent } from './router/llm-catalog';
 import { LlmCatalogService } from './catalog/llm-catalog.service';
 import { LlmMeasurementService, type MeasurementInput } from './catalog/llm-measurement.service';
+import { LlmCatalogWatchService } from './catalog/llm-catalog-watch.service';
 
 /**
  * Catálogo LLM versionado (ADR-0030 fase 2). Sólo super_admin: una publicación
@@ -21,7 +22,23 @@ import { LlmMeasurementService, type MeasurementInput } from './catalog/llm-meas
 @Roles('super_admin')
 @ApiBearerAuth()
 export class LlmCatalogController {
-    constructor(private readonly catalog: LlmCatalogService, private readonly measurements: LlmMeasurementService) { }
+    constructor(
+        private readonly catalog: LlmCatalogService,
+        private readonly measurements: LlmMeasurementService,
+        private readonly watch: LlmCatalogWatchService,
+    ) { }
+
+    /** El último informe de la vigilancia diaria (modelos que faltan, por retirarse, candidatos, precios por revisar), o null. */
+    @Get('watch')
+    async watchReport() {
+        return { success: true, data: await this.watch.latest() };
+    }
+
+    /** Revisa ahora las listas de los proveedores. No manda avisos: quien lo pide ya está mirando el resultado. */
+    @Post('watch/run')
+    async runWatch() {
+        return { success: true, data: await this.watch.runOnce({ alert: false }) };
+    }
 
     /** La versión que rige en este proceso. */
     @Get()

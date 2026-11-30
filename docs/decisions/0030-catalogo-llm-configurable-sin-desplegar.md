@@ -300,6 +300,18 @@ La regla 1 de §4 decía que un modelo de una familia desconocida exige código.
 - **Dónde se ve.** `GET admin/llm-catalog/watch` devuelve el último informe (Redis, 8 días) y `POST admin/llm-catalog/watch/run` revisa en el momento sin mandar avisos. En el panel es la pestaña «Vigilancia», con un contador de lo que requiere acción.
 - **Sin verificar contra una API real.** Las rutas de listado de cada proveedor (`/v1/models` y equivalentes) no se han llamado desde este código: no hay claves en el entorno de desarrollo. Si una devuelve otra forma, ese proveedor aparece como «no se pudo leer» y el resto sigue.
 
+## Tarifa por horario (30-nov-2026)
+
+DeepSeek cobra la mitad fuera de sus horas pico (lun–vie 01:00–04:00 y 06:00–10:00 UTC). El catálogo sólo podía guardar una tarifa, así que se cargó la de pico: todo lo que `deepseek-flash` respondió de día en América Latina se contabilizó al doble de lo facturado, y ese número alimenta los topes por tenant.
+
+- **`priceSchedule` en el modelo** (opcional): `offPeakMultiplier` (mayor que 0 y hasta 1) y `peakUtc`, ventanas con días (1 = lunes … 7 = domingo) y horas `HH:MM` en UTC, sin cruzar medianoche. Las tarifas del modelo son las de hora pico.
+- **Dónde se aplica.** Al contabilizar el uso real: el contador por tenant (`trackStats`) y la liquidación del libro de gasto (`recordUsage`), con `ratesAt(modelo, ahora)`.
+- **Dónde no.** Las reservas antes de llamar, el máximo de un plan de certificación y `callCostUsd` (costo mostrado en pruebas del agente, ensayos y certificaciones) siguen a tarifa de hora pico: quedan del lado conservador y no dependen de la hora en que se corran.
+- **Nunca inventa un descuento.** Una tarifa mal formada bloquea la publicación (`invalid_price_schedule`) y, si llegara a regir, cuenta como hora pico.
+- **Semilla.** `deepseek-flash` trae su horario. La firma de ruteo de las evaluaciones cambia una vez por este campo.
+- **Panel.** Columna «Tarifa por horario» en modelos: factor fuera de pico y ventanas.
+- **Sin verificar contra una factura.** No hay tráfico ni factura de DeepSeek posterior a este cambio; el horario y el factor son los de su página de precios (leída el 30-nov-2026).
+
 ## Consecuencias
 
 - Una migración como la de ADR-0029 pasa de un PR de ~80 archivos a un borrador, una medición y una publicación.

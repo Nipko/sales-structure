@@ -13,6 +13,10 @@ import {
     blendedPer1k,
     CATALOG_PROVIDERS,
     CUSTOM_PROVIDER_ID_RE,
+    daysPreset,
+    defaultPriceSchedule,
+    EVERY_DAY,
+    WEEKDAYS,
     isBuiltInProvider,
     paramOptionsFor,
     providerIds,
@@ -48,6 +52,7 @@ import {
     type CatalogVersionSummary,
     type CatalogWatchReport,
     type MaxTokensParam,
+    type PriceSchedule,
     type ReasoningControl,
     type TranscriptionParamProfile,
 } from "@/lib/llm-catalog-draft";
@@ -223,6 +228,7 @@ function AICatalogContent() {
                     if (next[key] === undefined || next[key] === "") delete next[key];
                 }
                 if (!next.retired) delete next.retired;
+                if (!next.priceSchedule) delete next.priceSchedule;
                 next.costPer1kTokens = blendedPer1k(next.costInPer1k, next.costOutPer1k);
                 return next;
             });
@@ -390,10 +396,10 @@ function AICatalogContent() {
 
             {tab === "models" && (
                 <div className={cn(cardClass, "overflow-x-auto")}>
-                    <table className="w-full min-w-[1400px] text-left text-xs">
+                    <table className="w-full min-w-[1600px] text-left text-xs">
                         <thead className="border-b border-neutral-200 text-[11px] uppercase tracking-wide text-neutral-500 dark:border-neutral-800">
                             <tr>
-                                {["model", "provider", "tier", "priceIn", "priceCached", "priceCacheWrite", "priceOut", "context", "tools", "params", "source", "checked", "retiresAt", "measured", "uses", "retired"].map(column => (
+                                {["model", "provider", "tier", "priceIn", "priceCached", "priceCacheWrite", "priceOut", "schedule", "context", "tools", "params", "source", "checked", "retiresAt", "measured", "uses", "retired"].map(column => (
                                     <th key={column} className="px-3 py-2 font-medium">{t(`models.columns.${column}`)}</th>
                                 ))}
                                 {editing && <th className="px-3 py-2" />}
@@ -433,6 +439,9 @@ function AICatalogContent() {
                                                     : model[field] == null ? "—" : `$${perMillion(model[field])}`}
                                             </td>
                                         ))}
+                                        <td className="px-3 py-2">
+                                            <PriceScheduleCell schedule={model.priceSchedule} editing={editing} onChange={priceSchedule => patchModel(index, { priceSchedule })} />
+                                        </td>
                                         <td className="px-3 py-2 tabular-nums">
                                             {editing
                                                 ? <input type="number" min="1" step="1" className={cn(inputClass, "w-24")} value={model.maxContextTokens} onChange={e => patchModel(index, { maxContextTokens: Math.max(1, Math.trunc(Number(e.target.value) || 1)) })} aria-label={t("models.columns.context")} />
@@ -850,6 +859,62 @@ function AICatalogContent() {
                     </table>
                     <p className="px-3 py-3 text-[11px] text-neutral-500 dark:text-neutral-400">{t("measurements.note")}</p>
                 </div>
+            )}
+        </div>
+    );
+}
+
+/** Time-of-day pricing of a model: none, or a multiplier outside the peak windows (UTC). */
+function PriceScheduleCell({ schedule, editing, onChange }: { schedule: PriceSchedule | undefined; editing: boolean; onChange: (schedule: PriceSchedule | undefined) => void }) {
+    const t = useTranslations("aiCatalog");
+    const dayLabel = (days: number[]) => {
+        const preset = daysPreset(days);
+        return preset === "custom" ? days.join(",") : t(`schedule.days.${preset}`);
+    };
+    if (!editing) {
+        if (!schedule) return <span className="text-neutral-500 dark:text-neutral-400">—</span>;
+        return (
+            <span className="block space-y-0.5">
+                <span className="block font-medium">{t("schedule.summary", { multiplier: schedule.offPeakMultiplier })}</span>
+                {schedule.peakUtc.map((w, i) => (
+                    <span key={i} className="block whitespace-nowrap text-[11px] text-neutral-500">{t("schedule.window", { days: dayLabel(w.days), from: w.from, to: w.to })}</span>
+                ))}
+            </span>
+        );
+    }
+    const setWindow = (index: number, patch: Partial<PriceSchedule["peakUtc"][number]>) =>
+        schedule && onChange({ ...schedule, peakUtc: schedule.peakUtc.map((w, i) => (i === index ? { ...w, ...patch } : w)) });
+    return (
+        <div className="w-56 space-y-1">
+            <label className="flex items-center gap-1.5 text-[11px] text-neutral-600 dark:text-neutral-300">
+                <input type="checkbox" checked={Boolean(schedule)} onChange={e => onChange(e.target.checked ? defaultPriceSchedule() : undefined)} />
+                {t("schedule.enable")}
+            </label>
+            {schedule && (
+                <>
+                    <label className="flex items-center gap-1.5 text-[11px] text-neutral-600 dark:text-neutral-300">
+                        {t("schedule.multiplier")}
+                        <input type="number" min="0.01" max="1" step="0.05" className={cn(inputClass, "w-16")} value={schedule.offPeakMultiplier}
+                            onChange={e => onChange({ ...schedule, offPeakMultiplier: Number(e.target.value) || 0 })} aria-label={t("schedule.multiplier")} />
+                    </label>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400">{t("schedule.peakTitle")}</p>
+                    {schedule.peakUtc.map((w, i) => (
+                        <div key={i} className="flex items-center gap-1">
+                            <select className={cn(inputClass, "w-20")} value={daysPreset(w.days)} aria-label={t("schedule.daysLabel")}
+                                onChange={e => setWindow(i, { days: e.target.value === "everyDay" ? [...EVERY_DAY] : [...WEEKDAYS] })}>
+                                <option value="weekdays">{t("schedule.days.weekdays")}</option>
+                                <option value="everyDay">{t("schedule.days.everyDay")}</option>
+                                {daysPreset(w.days) === "custom" && <option value="custom">{w.days.join(",")}</option>}
+                            </select>
+                            <input type="time" className={cn(inputClass, "w-[4.75rem]")} value={w.from} onChange={e => setWindow(i, { from: e.target.value })} aria-label={t("schedule.from")} />
+                            <input type="time" className={cn(inputClass, "w-[4.75rem]")} value={w.to} onChange={e => setWindow(i, { to: e.target.value })} aria-label={t("schedule.to")} />
+                            <button className={iconButton} disabled={schedule.peakUtc.length < 2} onClick={() => onChange({ ...schedule, peakUtc: schedule.peakUtc.filter((_, j) => j !== i) })} aria-label={t("actions.remove")}><X size={12} /></button>
+                        </div>
+                    ))}
+                    <button className="text-[11px] font-medium text-indigo-600 hover:underline dark:text-indigo-400" onClick={() => onChange({ ...schedule, peakUtc: [...schedule.peakUtc, { days: [...WEEKDAYS], from: "06:00", to: "10:00" }] })}>
+                        {t("schedule.addWindow")}
+                    </button>
+                </>
             )}
         </div>
     );

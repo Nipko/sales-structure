@@ -12,6 +12,7 @@
 import type { ModelTier } from '@parallext/shared';
 import { transcriptionProfileProblems, type TranscriptionParamProfile } from '../providers/transcription-request';
 import { BUILT_IN_PROVIDERS, customProviderProblems, type CustomProviderConfig } from '../providers/custom-provider';
+import { priceScheduleProblems, type PriceSchedule } from './llm-cost';
 import { modelFamily, paramProfileProblems, setParamProfileLookup, type ModelParamProfile } from '../providers/model-request-params';
 
 /**
@@ -52,6 +53,8 @@ export interface ModelConfig {
     costCachedInPer1k?: number;
     /** Entrada escrita en caché; sólo Anthropic la cobra aparte (1,25× la entrada). */
     costCacheWritePer1k?: number;
+    /** Tarifa por horario: las tarifas de arriba son las de hora pico y fuera de ella se multiplican (paso 6). */
+    priceSchedule?: PriceSchedule;
     maxContextTokens: number;
     supportsTools: boolean;
     /**
@@ -116,9 +119,11 @@ const SEED_MODELS: ModelConfig[] = [
     // Piensa en `minimal` y no se puede apagar. Sin herramientas: el adaptador no devuelve la
     // `thoughtSignature` que Gemini 3.x exige en el turno siguiente a una llamada de función.
     { id: 'gemini-3.5-flash-lite', provider: 'google', tier: 'tier_3_efficient', costPer1kTokens: 0.0014, costInPer1k: 0.0003, costOutPer1k: 0.0025, costCachedInPer1k: 0.00003, maxContextTokens: 1048576, supportsTools: false },
-    // Tier 4 — Budget. Tarifa de hora pico (lun–vie 01–04 y 06–10 UTC); el resto del día cuesta la
-    // mitad. Se cataloga la pico: el error queda del lado conservador.
-    { id: 'deepseek-flash', provider: 'deepseek', tier: 'tier_4_budget', costPer1kTokens: 0.00075, costInPer1k: 0.0003, costOutPer1k: 0.0012, costCachedInPer1k: 0.000006, maxContextTokens: 1000000, supportsTools: true },
+    // Tier 4 — Budget. Las tarifas son las de hora pico (lun–vie 01–04 y 06–10 UTC); el resto del día
+    // cuesta la mitad, y eso lo aplica `priceSchedule` al contabilizar. La hora pico cae de noche en
+    // América Latina: casi todo el tráfico se cobra a mitad de precio.
+    { id: 'deepseek-flash', provider: 'deepseek', tier: 'tier_4_budget', costPer1kTokens: 0.00075, costInPer1k: 0.0003, costOutPer1k: 0.0012, costCachedInPer1k: 0.000006, maxContextTokens: 1000000, supportsTools: true,
+        priceSchedule: { offPeakMultiplier: 0.5, peakUtc: [{ days: [1, 2, 3, 4, 5], from: '01:00', to: '04:00' }, { days: [1, 2, 3, 4, 5], from: '06:00', to: '10:00' }] } },
 ];
 
 // Cadenas por tarea (ADR-0029). Dentro de cada una el orden es el de la medición QA del 9-nov:
@@ -303,6 +308,12 @@ function canonicalModel(m: ModelConfig): ModelConfig {
     };
     if (m.costCachedInPer1k != null) out.costCachedInPer1k = m.costCachedInPer1k;
     if (m.costCacheWritePer1k != null) out.costCacheWritePer1k = m.costCacheWritePer1k;
+    if (m.priceSchedule) {
+        out.priceSchedule = {
+            offPeakMultiplier: m.priceSchedule.offPeakMultiplier,
+            peakUtc: (m.priceSchedule.peakUtc ?? []).map(w => ({ days: [...(w.days ?? [])], from: w.from, to: w.to })),
+        };
+    }
     if (m.params) {
         out.params = { reasoning: m.params.reasoning, sampling: m.params.sampling };
         if (m.params.maxTokensParam != null) out.params.maxTokensParam = m.params.maxTokensParam;
@@ -424,6 +435,8 @@ export function parseLlmCatalogSnapshot(raw: unknown, version: string): { snapsh
         if (m.retired != null && typeof m.retired !== 'boolean') problems.push(`model_bad_retired:${where}`);
         if (m.retiresAt != null && typeof m.retiresAt !== 'string') problems.push(`model_bad_retiresAt:${where}`);
         if (m.params != null && (typeof m.params !== 'object' || Array.isArray(m.params))) problems.push(`model_bad_params:${where}`);
+        if (m.priceSchedule != null && (typeof m.priceSchedule !== 'object' || Array.isArray(m.priceSchedule) || !Array.isArray(m.priceSchedule.peakUtc)
+            || m.priceSchedule.peakUtc.some((w: any) => !w || typeof w !== 'object' || !Array.isArray(w.days)))) problems.push(`model_bad_priceSchedule:${where}`);
         models.push(m as ModelConfig);
     }
     const lists = (value: any, keys: readonly string[], kind: 'chain' | 'role'): Record<string, string[]> => {
@@ -565,6 +578,7 @@ export function catalogIntegrityProblems(catalog: LlmCatalogSnapshot): string[] 
         if (!(m.costInPer1k > 0) || !(m.costOutPer1k > 0)) problems.push(`missing_price:${m.id}`);
         if (m.costCachedInPer1k == null) problems.push(`missing_cache_price:${m.id}`);
         if (m.retiresAt != null && !ISO_DATE_RE.test(m.retiresAt)) problems.push(`bad_retires_at:${m.id}`);
+        if (m.priceSchedule) for (const problem of priceScheduleProblems(m.priceSchedule)) problems.push(`invalid_price_schedule:${m.id}:${problem}`);
         // Un retirado ya no recibe llamadas: su familia puede haber salido del código.
         if (m.retired) continue;
         // Una familia desconocida entra si declara su perfil: la llamada real de la validación lo comprueba.

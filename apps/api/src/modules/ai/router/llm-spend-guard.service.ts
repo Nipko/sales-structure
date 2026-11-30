@@ -6,7 +6,7 @@ import { RedisService } from '../../redis/redis.service';
 import { CronLockService } from '../../redis/cron-lock.service';
 import type { ILLMProvider, LLMRequestOptions, LLMResponse } from '../interfaces/illm-provider.interface';
 import { classifyProviderError, type ProviderErrorKind } from '../health/llm-provider-error';
-import { splitPromptTokens } from './llm-cost';
+import { ratesAt, splitPromptTokens, type PriceSchedule } from './llm-cost';
 
 export class LlmBudgetUnavailable extends ServiceUnavailableException {
     constructor() { super({ error: 'llm_budget_unavailable' }); }
@@ -19,6 +19,8 @@ export type ModelPrice = {
     /** Entrada leída de caché (ADR-0027). Sin dato, la caché se cobra como entrada normal. */
     costCachedInPer1k?: number;
     costCacheWritePer1k?: number;
+    /** Tarifa por horario: sólo se aplica al liquidar con el uso real; las reservas van a tarifa de hora pico. */
+    priceSchedule?: PriceSchedule;
 };
 
 /**
@@ -268,7 +270,7 @@ export class LlmSpendGuardService {
         if (!usage || isUnmeteredReservation(id)) return; // No usage is not free usage.
         try {
             const { cached, cacheWrite } = splitPromptTokens(usage);
-            const actual = modelCostMicro(price, usage.promptTokens, usage.completionTokens, cached, cacheWrite);
+            const actual = modelCostMicro(ratesAt(price), usage.promptTokens, usage.completionTokens, cached, cacheWrite);
             await this.prisma.$executeRawUnsafe(`UPDATE public.llm_spend_reservations
                 SET accounted_micro=$2, basis=$3, updated_at=clock_timestamp()
                 WHERE id=$1 AND basis='reserved_estimate'`,id,actual,basis);

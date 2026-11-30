@@ -16385,11 +16385,12 @@
         "uses": "Used in",
         "retired": "Retired",
         "params": "Request parameters",
-        "retiresAt": "Retires on"
+        "retiresAt": "Retires on",
+        "schedule": "Time-of-day pricing"
       },
       "sourceLink": "View source",
       "stalePrice": "Checked {days} days ago",
-      "priceNote": "Prices in USD per million tokens, taken from the provider's official page."
+      "priceNote": "Prices in USD per million tokens, taken from the provider's official page. With time-of-day pricing, they are the peak ones."
     },
     "tiers": {
       "tier_1_premium": "Premium",
@@ -16587,6 +16588,21 @@
         "needsProfile": "its parameters must be declared",
         "knownFamily": "known family",
         "omitted": "And {count} more not shown."
+      }
+    },
+    "schedule": {
+      "enable": "Cheaper outside peak hours",
+      "multiplier": "Off-peak factor",
+      "peakTitle": "Peak hours (UTC)",
+      "daysLabel": "Days",
+      "from": "From",
+      "to": "To",
+      "addWindow": "Add window",
+      "summary": "×{multiplier} outside peak hours",
+      "window": "Peak: {days} {from}–{to} UTC",
+      "days": {
+        "weekdays": "Mon–Fri",
+        "everyDay": "Every day"
       }
     }
   }

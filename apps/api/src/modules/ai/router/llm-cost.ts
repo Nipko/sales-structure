@@ -33,6 +33,62 @@ export interface LLMRates {
     costCacheWritePer1k?: number;
 }
 
+/**
+ * Tarifa por horario (ADR-0030, paso 6). Algunos proveedores cobran menos fuera
+ * de sus horas pico: DeepSeek, la mitad. Las tarifas del catálogo son SIEMPRE
+ * las de hora pico; fuera de las ventanas declaradas se multiplican por
+ * `offPeakMultiplier`. Así lo que se reserva antes de llamar y el máximo de un
+ * plan de certificación siguen del lado conservador, y lo que se contabiliza
+ * después de la llamada coincide con la factura.
+ */
+export interface PriceSchedule {
+    /** Factor fuera de hora pico, mayor que 0 y hasta 1 (0,5 = la mitad). */
+    offPeakMultiplier: number;
+    /** Ventanas de hora pico en UTC. `days` usa 1 = lunes … 7 = domingo; `from` y `to` son HH:MM, sin cruzar medianoche. */
+    peakUtc: Array<{ days: number[]; from: string; to: string }>;
+}
+
+const HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const minutesOf = (hhmm: string): number => { const m = HHMM_RE.exec(hhmm); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; };
+
+/** Problemas de una tarifa por horario; vacío es válido. */
+export function priceScheduleProblems(schedule: unknown): string[] {
+    const s = schedule as Partial<PriceSchedule> | null;
+    if (!s || typeof s !== 'object' || Array.isArray(s)) return ['not_object'];
+    const problems: string[] = [];
+    if (typeof s.offPeakMultiplier !== 'number' || !(s.offPeakMultiplier > 0) || s.offPeakMultiplier > 1) problems.push('off_peak_multiplier');
+    if (!Array.isArray(s.peakUtc) || !s.peakUtc.length) return [...problems, 'peak_windows_missing'];
+    for (const [i, w] of s.peakUtc.entries()) {
+        const from = minutesOf(String(w?.from));
+        const to = minutesOf(String(w?.to));
+        if (!Array.isArray(w?.days) || !w.days.length || w.days.some(d => !Number.isInteger(d) || d < 1 || d > 7)) problems.push(`window_days:${i}`);
+        if (Number.isNaN(from) || Number.isNaN(to) || from >= to) problems.push(`window_hours:${i}`);
+    }
+    return problems;
+}
+
+/** Si ese instante cae en una ventana de hora pico. Una tarifa mal formada cuenta como pico: nunca se inventa un descuento. */
+export function isPeakAt(schedule: PriceSchedule, at: Date): boolean {
+    if (priceScheduleProblems(schedule).length) return true;
+    const day = at.getUTCDay() === 0 ? 7 : at.getUTCDay();
+    const minute = at.getUTCHours() * 60 + at.getUTCMinutes();
+    return schedule.peakUtc.some(w => w.days.includes(day) && minute >= minutesOf(w.from) && minute < minutesOf(w.to));
+}
+
+/** Las tarifas que rigen en ese instante: las del catálogo en hora pico o sin horario; escaladas fuera de pico. */
+export function ratesAt<T extends LLMRates & { priceSchedule?: PriceSchedule }>(rates: T, at: Date = new Date()): T {
+    const schedule = rates.priceSchedule;
+    if (!schedule || isPeakAt(schedule, at)) return rates;
+    const k = schedule.offPeakMultiplier;
+    return {
+        ...rates,
+        costInPer1k: rates.costInPer1k * k,
+        costOutPer1k: rates.costOutPer1k * k,
+        ...(rates.costCachedInPer1k != null ? { costCachedInPer1k: rates.costCachedInPer1k * k } : {}),
+        ...(rates.costCacheWritePer1k != null ? { costCacheWritePer1k: rates.costCacheWritePer1k * k } : {}),
+    };
+}
+
 const count = (value: unknown): number => {
     const n = Number(value);
     return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;

@@ -16309,6 +16309,7 @@
       "models": "Models and prices",
       "routing": "Chains and roles",
       "media": "Audio, embeddings and images",
+      "providers": "Providers",
       "history": "History",
       "measurements": "Measurements"
     },
@@ -16527,6 +16528,27 @@
         "languages": "List of codes (languages)",
         "none": "Do not send a language"
       }
+    },
+    "providers": {
+      "builtInTitle": "Built-in providers",
+      "builtInHint": "They have their own adapter in code. Their keys are managed under LLM providers.",
+      "customTitle": "OpenAI-compatible providers",
+      "customHint": "Any service that speaks the OpenAI protocol at its own URL (Amazon Bedrock, Groq, Mistral and others) is added here, with no code change. Its models are registered under Models and prices by declaring their request parameters.",
+      "columns": {
+        "id": "Identifier",
+        "label": "Name",
+        "baseUrl": "Base URL",
+        "uses": "Models using it",
+        "key": "API key"
+      },
+      "keyConfigured": "Key configured",
+      "keyMissing": "No key",
+      "keyPlaceholder": "Paste a new key",
+      "saveKey": "Save key",
+      "keySaved": "Key saved.",
+      "add": "Add provider",
+      "empty": "No providers added.",
+      "keyNote": "The key is stored encrypted and at once, outside the draft. The URL must be HTTPS and public. A provider in use cannot be removed."
     }
   }
 }

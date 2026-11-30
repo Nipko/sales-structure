@@ -6,6 +6,7 @@ import { AnthropicProvider } from './providers/anthropic.provider';
 import { GeminiProvider } from './providers/gemini.provider';
 import { DeepSeekProvider } from './providers/deepseek.provider';
 import { XAIProvider } from './providers/xai.provider';
+import { CustomProviderRegistry } from './providers/custom-provider.registry';
 import { SettingsModule } from '../settings/settings.module';
 import { LlmProviderHealthService } from './health/llm-provider-health.service';
 import { LlmProviderProbeService } from './health/llm-provider-probe.service';
@@ -21,6 +22,7 @@ import { LlmCatalogController } from './llm-catalog.controller';
         GeminiProvider,
         DeepSeekProvider,
         XAIProvider,
+        CustomProviderRegistry,
         LLMRouterService,
         LlmSpendGuardService,
         LlmProviderHealthService,

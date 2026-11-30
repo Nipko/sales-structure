@@ -2,15 +2,21 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowDown, ArrowUp, AudioLines, CheckCircle2, History, Layers, ListOrdered, Plus, RotateCcw, Ruler, Save, ShieldCheck, Trash2, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowUp, AudioLines, CheckCircle2, History, Layers, ListOrdered, Plug, Plus, RotateCcw, Ruler, Save, ShieldCheck, Trash2, Upload, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { SuperAdminGuard } from "@/components/SuperAdminGuard";
 import { TabNav } from "@/components/ui/tab-nav";
 import {
     addableModels,
+    apiKeyField,
     blendedPer1k,
     CATALOG_PROVIDERS,
+    CUSTOM_PROVIDER_ID_RE,
+    isBuiltInProvider,
+    paramOptionsFor,
+    providerIds,
+    providerUseCount,
     CATALOG_ROLES,
     CATALOG_TASKS,
     CATALOG_TIERS,
@@ -26,7 +32,6 @@ import {
     perMillion,
     PRICE_STALE_DAYS,
     priceAgeDays,
-    PROVIDER_PARAM_OPTIONS,
     sameContent,
     TRANSCRIPTION_LANGUAGE_PARAMS,
     TRANSCRIPTION_RESPONSE_FORMATS,
@@ -36,6 +41,7 @@ import {
     type CatalogMeasurement,
     type CatalogMediaModel,
     type CatalogModel,
+    type CatalogProvider,
     type MediaKind,
     type CatalogValidation,
     type CatalogVersionSummary,
@@ -44,7 +50,7 @@ import {
     type TranscriptionParamProfile,
 } from "@/lib/llm-catalog-draft";
 
-type TabId = "models" | "routing" | "media" | "history" | "measurements";
+type TabId = "models" | "routing" | "media" | "providers" | "history" | "measurements";
 type PriceField = "costInPer1k" | "costOutPer1k" | "costCachedInPer1k" | "costCacheWritePer1k";
 
 const inputClass = "h-8 w-full rounded-md border border-neutral-200 bg-white px-2 text-xs text-neutral-900 outline-none focus:border-indigo-500 disabled:bg-neutral-50 disabled:text-neutral-500 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:disabled:bg-neutral-900";
@@ -82,6 +88,14 @@ function AICatalogContent() {
     const [publishReason, setPublishReason] = useState("");
     const [restoring, setRestoring] = useState<number | null>(null);
     const [restoreReason, setRestoreReason] = useState("");
+    // Masked API keys by settings field. Keys are saved at once, outside the draft: they are secrets, not catalogue content.
+    const [keys, setKeys] = useState<Record<string, string>>({});
+    const [keyDrafts, setKeyDrafts] = useState<Record<string, string>>({});
+
+    const loadKeys = useCallback(async () => {
+        const result = await api.getApiKeys();
+        if (result.success && result.data) setKeys(result.data as Record<string, string>);
+    }, []);
 
     const load = useCallback(async () => {
         const [current, list, measured] = await Promise.all([
@@ -117,7 +131,7 @@ function AICatalogContent() {
         setLoading(false);
     }, []);
 
-    useEffect(() => { void load(); }, [load]);
+    useEffect(() => { void load(); void loadKeys(); }, [load, loadKeys]);
 
     const editing = draftVersion != null && working != null;
     const shown = editing ? working : active;
@@ -197,6 +211,8 @@ function AICatalogContent() {
             const models = prev.models.map((model, i) => {
                 if (i !== index) return model;
                 const next = { ...model, ...patch };
+                // A declared provider has no family to fall back on: its models always carry a profile.
+                if (!next.params && !isBuiltInProvider(next.provider)) next.params = defaultParamProfile(next.provider);
                 if (next.params) next.params = fitParamProfile(next.provider, next.params);
                 else delete next.params;
                 for (const key of ["costCachedInPer1k", "costCacheWritePer1k", "priceSourceUrl", "priceCheckedAt"] as const) {
@@ -214,7 +230,7 @@ function AICatalogContent() {
                 Object.fromEntries(Object.entries(lists).map(([name, list]) => [name, list.map(id => (id === before ? after : id))]));
             // The per-image cost follows the model under its new id.
             const imageCostUsd = Object.fromEntries(Object.entries(prev.media.imageCostUsd).map(([id, cost]) => [id === before ? after : id, cost]));
-            return { models, chains: rename(prev.chains), roles: rename(prev.roles), media: { ...prev.media, imageCostUsd } };
+            return { ...prev, models, chains: rename(prev.chains), roles: rename(prev.roles), media: { ...prev.media, imageCostUsd } };
         });
     };
 
@@ -259,10 +275,24 @@ function AICatalogContent() {
             return { ...prev, media: { ...prev.media, imageCostUsd } };
         });
 
+    const setProviders = (change: (list: CatalogProvider[]) => CatalogProvider[]) =>
+        setWorking(prev => (prev ? { ...prev, providers: change(prev.providers ?? []) } : prev));
+
+    const saveKey = (provider: string) => run(async () => {
+        const value = (keyDrafts[provider] ?? "").trim();
+        if (!value) return;
+        const result = await api.setApiKey(provider, value);
+        if (!result.success) return fail(result);
+        setKeyDrafts(prev => ({ ...prev, [provider]: "" }));
+        setNotice({ type: "success", text: t("providers.keySaved") });
+        await loadKeys();
+    });
+
     const tabs = useMemo(() => [
         { id: "models", label: t("tabs.models"), icon: Layers },
         { id: "routing", label: t("tabs.routing"), icon: ListOrdered },
         { id: "media", label: t("tabs.media"), icon: AudioLines },
+        { id: "providers", label: t("tabs.providers"), icon: Plug },
         { id: "history", label: t("tabs.history"), icon: History },
         { id: "measurements", label: t("tabs.measurements"), icon: Ruler },
     ], [t]);
@@ -371,7 +401,7 @@ function AICatalogContent() {
                                         <td className="px-3 py-2">
                                             {editing
                                                 ? <select className={cn(inputClass, "w-28")} value={model.provider} onChange={e => patchModel(index, { provider: e.target.value })} aria-label={t("models.columns.provider")}>
-                                                    {CATALOG_PROVIDERS.map(provider => <option key={provider} value={provider}>{provider}</option>)}
+                                                    {providerIds(shown).map(provider => <option key={provider} value={provider}>{provider}</option>)}
                                                 </select>
                                                 : model.provider}
                                         </td>
@@ -509,7 +539,13 @@ function AICatalogContent() {
                                                             : <span className="font-mono font-semibold text-neutral-900 dark:text-neutral-100">{model.id}</span>}
                                                         {index === 0 && <span className="ml-2 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">{t("media.inUse")}</span>}
                                                     </td>
-                                                    <td className="px-3 py-2">{model.provider}</td>
+                                                    <td className="px-3 py-2">
+                                                        {editing && kind === "transcription"
+                                                            ? <select className={cn(inputClass, "w-28")} value={model.provider} onChange={e => patchMedia(kind, index, { provider: e.target.value })} aria-label={t("models.columns.provider")}>
+                                                                {["openai", ...(shown.providers ?? []).map(p => p.id)].map(provider => <option key={provider} value={provider}>{provider}</option>)}
+                                                            </select>
+                                                            : model.provider}
+                                                    </td>
                                                     <td className="px-3 py-2 tabular-nums">
                                                         {editing
                                                             ? <input type="number" min="0" step="any" className={cn(inputClass, "w-24")} value={price ?? ""} aria-label={`${model.id} ${t(`media.${kind}.price`)}`}
@@ -595,6 +631,93 @@ function AICatalogContent() {
                 </div>
             )}
 
+            {tab === "providers" && (
+                <div className="space-y-6">
+                    <section className="space-y-3">
+                        <div>
+                            <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{t("providers.builtInTitle")}</h2>
+                            <p className="text-xs text-neutral-500 dark:text-neutral-400">{t("providers.builtInHint")}</p>
+                        </div>
+                        <div className={cn(cardClass, "flex flex-wrap gap-2 p-4")}>
+                            {CATALOG_PROVIDERS.map(provider => (
+                                <span key={provider} className={cn("rounded-full px-2.5 py-1 text-xs font-medium",
+                                    keys[apiKeyField(provider)] ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400" : "bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400")}>
+                                    {provider} · {keys[apiKeyField(provider)] ? t("providers.keyConfigured") : t("providers.keyMissing")}
+                                </span>
+                            ))}
+                        </div>
+                    </section>
+                    <section className="space-y-3">
+                        <div>
+                            <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{t("providers.customTitle")}</h2>
+                            <p className="text-xs text-neutral-500 dark:text-neutral-400">{t("providers.customHint")}</p>
+                        </div>
+                        <div className={cn(cardClass, "overflow-x-auto")}>
+                            <table className="w-full min-w-[900px] text-left text-xs">
+                                <thead className="border-b border-neutral-200 text-[11px] uppercase tracking-wide text-neutral-500 dark:border-neutral-800">
+                                    <tr>
+                                        {["id", "label", "baseUrl", "uses", "key"].map(column => (
+                                            <th key={column} className="px-3 py-2 font-medium">{t(`providers.columns.${column}`)}</th>
+                                        ))}
+                                        {editing && <th className="px-3 py-2" />}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {(shown.providers ?? []).length === 0 && <tr><td colSpan={6} className="px-3 py-6 text-center text-neutral-500">{t("providers.empty")}</td></tr>}
+                                    {(shown.providers ?? []).map((provider, index) => {
+                                        const published = active?.providers?.some(p => p.id === provider.id) ?? false;
+                                        const uses = providerUseCount(shown, provider.id);
+                                        const validId = CUSTOM_PROVIDER_ID_RE.test(provider.id) && !isBuiltInProvider(provider.id);
+                                        return (
+                                            <tr key={index} className="border-b border-neutral-100 align-top dark:border-neutral-800/60">
+                                                <td className="px-3 py-2">
+                                                    {editing && !published && uses === 0
+                                                        ? <input className={cn(inputClass, "w-32 font-mono", !validId && provider.id && "border-red-400")} value={provider.id} placeholder="groq"
+                                                            onChange={e => setProviders(list => list.map((p, i) => (i === index ? { ...p, id: e.target.value.trim().toLowerCase() } : p)))} aria-label={t("providers.columns.id")} />
+                                                        : <span className="font-mono font-semibold text-neutral-900 dark:text-neutral-100">{provider.id}</span>}
+                                                </td>
+                                                <td className="px-3 py-2">
+                                                    {editing
+                                                        ? <input className={cn(inputClass, "w-40")} value={provider.label} onChange={e => setProviders(list => list.map((p, i) => (i === index ? { ...p, label: e.target.value } : p)))} aria-label={t("providers.columns.label")} />
+                                                        : provider.label}
+                                                </td>
+                                                <td className="px-3 py-2">
+                                                    {editing
+                                                        ? <input className={cn(inputClass, "w-80 font-mono")} value={provider.baseUrl} placeholder="https://api.example.com/v1" onChange={e => setProviders(list => list.map((p, i) => (i === index ? { ...p, baseUrl: e.target.value.trim() } : p)))} aria-label={t("providers.columns.baseUrl")} />
+                                                        : <span className="break-all font-mono">{provider.baseUrl}</span>}
+                                                </td>
+                                                <td className="px-3 py-2 tabular-nums">{uses}</td>
+                                                <td className="px-3 py-2">
+                                                    <span className={cn("mb-1 block text-[11px] font-medium", keys[apiKeyField(provider.id)] ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>
+                                                        {keys[apiKeyField(provider.id)] ? `${t("providers.keyConfigured")} ${keys[apiKeyField(provider.id)]}` : t("providers.keyMissing")}
+                                                    </span>
+                                                    {validId && (
+                                                        <div className="flex items-center gap-2">
+                                                            <input type="password" autoComplete="new-password" className={cn(inputClass, "w-48 font-mono")} value={keyDrafts[provider.id] ?? ""} placeholder={t("providers.keyPlaceholder")}
+                                                                onChange={e => setKeyDrafts(prev => ({ ...prev, [provider.id]: e.target.value }))} aria-label={`${provider.id} ${t("providers.columns.key")}`} />
+                                                            <button className={secondaryButton} disabled={busy || !(keyDrafts[provider.id] ?? "").trim()} onClick={() => saveKey(provider.id)}>{t("providers.saveKey")}</button>
+                                                        </div>
+                                                    )}
+                                                </td>
+                                                {editing && (
+                                                    <td className="px-3 py-2">
+                                                        <button className={iconButton} disabled={uses > 0} onClick={() => setProviders(list => list.filter((_, i) => i !== index))} aria-label={t("actions.remove")}><Trash2 size={14} /></button>
+                                                    </td>
+                                                )}
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                            <div className="flex items-center justify-between gap-3 px-3 py-3">
+                                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">{t("providers.keyNote")}</p>
+                                {editing && <button className={secondaryButton} onClick={() => setProviders(list => [...list, { id: "", label: "", baseUrl: "" }])}><Plus size={14} />{t("providers.add")}</button>}
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            )}
+
             {tab === "history" && (
                 <div className={cn(cardClass, "overflow-x-auto")}>
                     <table className="w-full min-w-[760px] text-left text-xs">
@@ -673,7 +796,8 @@ function AICatalogContent() {
 /** The request profile of a chat model: the family's (automatic) or a declared one. */
 function ParamProfileCell({ model, editing, onChange }: { model: CatalogModel; editing: boolean; onChange: (params: CatalogModel["params"]) => void }) {
     const t = useTranslations("aiCatalog");
-    const options = PROVIDER_PARAM_OPTIONS[model.provider];
+    const options = paramOptionsFor(model.provider);
+    const builtIn = isBuiltInProvider(model.provider);
     const params = model.params;
     if (!editing) {
         if (!params) return <span className="text-neutral-500 dark:text-neutral-400">{t("params.auto")}</span>;
@@ -688,11 +812,14 @@ function ParamProfileCell({ model, editing, onChange }: { model: CatalogModel; e
     }
     return (
         <div className="w-44 space-y-1">
-            <select className={inputClass} value={params ? "custom" : "auto"} aria-label={`${model.id} ${t("models.columns.params")}`}
-                onChange={e => onChange(e.target.value === "custom" ? defaultParamProfile(model.provider) : undefined)}>
-                <option value="auto">{t("params.auto")}</option>
-                <option value="custom">{t("params.custom")}</option>
-            </select>
+            {/* A declared provider has no family: its models are always declared. */}
+            {builtIn && (
+                <select className={inputClass} value={params ? "custom" : "auto"} aria-label={`${model.id} ${t("models.columns.params")}`}
+                    onChange={e => onChange(e.target.value === "custom" ? defaultParamProfile(model.provider) : undefined)}>
+                    <option value="auto">{t("params.auto")}</option>
+                    <option value="custom">{t("params.custom")}</option>
+                </select>
+            )}
             {params && options && (
                 <>
                     {options.maxTokensParam.length > 0 && (

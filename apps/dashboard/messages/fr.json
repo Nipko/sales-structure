@@ -16309,6 +16309,7 @@
       "models": "Modèles et prix",
       "routing": "Chaînes et rôles",
       "media": "Audio, embeddings et images",
+      "providers": "Fournisseurs",
       "history": "Historique",
       "measurements": "Mesures"
     },
@@ -16527,6 +16528,27 @@
         "languages": "Liste de codes (languages)",
         "none": "Ne pas envoyer la langue"
       }
+    },
+    "providers": {
+      "builtInTitle": "Fournisseurs intégrés",
+      "builtInHint": "Ils ont leur propre adaptateur dans le code. Leurs clés se gèrent dans Fournisseurs LLM.",
+      "customTitle": "Fournisseurs compatibles OpenAI",
+      "customHint": "Tout service qui parle le protocole OpenAI à sa propre URL (Amazon Bedrock, Groq, Mistral et d'autres) s'ajoute ici, sans toucher au code. Ses modèles s'enregistrent dans Modèles et prix en déclarant leurs paramètres d'appel.",
+      "columns": {
+        "id": "Identifiant",
+        "label": "Nom",
+        "baseUrl": "URL de base",
+        "uses": "Modèles qui l'utilisent",
+        "key": "Clé d'API"
+      },
+      "keyConfigured": "Clé configurée",
+      "keyMissing": "Sans clé",
+      "keyPlaceholder": "Coller une nouvelle clé",
+      "saveKey": "Enregistrer la clé",
+      "keySaved": "Clé enregistrée.",
+      "add": "Ajouter un fournisseur",
+      "empty": "Aucun fournisseur ajouté.",
+      "keyNote": "La clé est enregistrée chiffrée et immédiatement, hors du brouillon. L'URL doit être en HTTPS et publique. Un fournisseur utilisé ne peut pas être retiré."
     }
   }
 }

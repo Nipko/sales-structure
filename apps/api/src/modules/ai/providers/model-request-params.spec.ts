@@ -110,7 +110,9 @@ describe('model-request-params', () => {
                 .toEqual(['unknown_field:otro', 'reasoning:thinking_disabled', 'sampling_not_configurable', 'maxTokensParam:undefined']);
             expect(paramProfileProblems('anthropic', { maxTokensParam: 'max_tokens', reasoning: 'none', sampling: 'si' }))
                 .toEqual(['sampling', 'maxTokensParam_not_applicable']);
-            expect(paramProfileProblems('mistral', { reasoning: 'none', sampling: true })).toEqual(['unknown_provider']);
+            // Un proveedor sin adaptador propio se valida como compatible con OpenAI (paso 4).
+            expect(paramProfileProblems('mistral', { reasoning: 'none', sampling: true })).toEqual(['maxTokensParam:undefined']);
+            expect(paramProfileProblems('mistral', { maxTokensParam: 'max_tokens', reasoning: 'thinking_disabled', sampling: true })).toEqual([]);
             expect(paramProfileProblems('xai', null)).toEqual(['not_object']);
         });
     });

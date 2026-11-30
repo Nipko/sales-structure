@@ -1,5 +1,6 @@
 import {
     addableModels,
+    apiKeyField,
     blendedPer1k,
     defaultParamProfile,
     fitParamProfile,
@@ -10,6 +11,8 @@ import {
     per1kFromMillion,
     perMillion,
     priceAgeDays,
+    providerIds,
+    providerUseCount,
     sameContent,
     visionModels,
     type CatalogContent,
@@ -25,6 +28,7 @@ const content: CatalogContent = {
     models: [model("a"), model("b"), model("old", { retired: true })],
     chains: { conversation: ["a", "b"], tool_calling: ["a"], classify: ["b"] },
     roles: { vision: ["b"], aux_cheap: ["a"] },
+    providers: [],
     media: { transcription: [], embedding: [], imageCostUsd: {} },
 };
 
@@ -77,6 +81,23 @@ describe("LLM catalogue draft helpers", () => {
             .toEqual({ reasoning: "none", sampling: false });
         expect(fitParamProfile("xai", { maxTokensParam: "max_completion_tokens", reasoning: "effort_none", sampling: false }))
             .toEqual({ reasoning: "effort_none", sampling: true, maxTokensParam: "max_tokens" });
+    });
+
+    it("treats a declared provider as OpenAI-compatible and tracks where it is used", () => {
+        const withGroq: CatalogContent = {
+            ...content,
+            providers: [{ id: "groq", label: "Groq", baseUrl: "https://api.groq.com/openai/v1" }],
+            models: [...content.models, model("oss", { provider: "groq" })],
+            media: { ...content.media, transcription: [{ id: "whisper-large-v3-turbo", provider: "groq" }] },
+        };
+        expect(providerIds(withGroq)).toEqual(["openai", "anthropic", "google", "xai", "deepseek", "groq"]);
+        expect(providerUseCount(withGroq, "groq")).toBe(2);
+        expect(providerUseCount(withGroq, "xai")).toBe(0);
+        expect(defaultParamProfile("groq")).toEqual({ reasoning: "none", sampling: true, maxTokensParam: "max_tokens" });
+        expect(fitParamProfile("groq", { reasoning: "thinking_between_tools", sampling: false })).toEqual({ reasoning: "none", sampling: true, maxTokensParam: "max_tokens" });
+        expect(apiKeyField("groq")).toBe("llm.custom_groq_api_key");
+        expect(apiKeyField("google")).toBe("llm.google_ai_api_key");
+        expect(apiKeyField("xai")).toBe("llm.xai_api_key");
     });
 
     it("computes the age of a price check and rejects a malformed date", () => {

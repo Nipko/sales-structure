@@ -271,7 +271,21 @@ La regla 1 de §4 decía que un modelo de una familia desconocida exige código.
 - **Audio.** `media.transcription[].params` declara el formato de respuesta (`verbose_json` o `json`) y cómo va el idioma (`language`, `languages` o nada). Un modelo de audio nuevo o con otro perfil se valida con una transcripción real de un segundo de silencio. Así `gpt-transcribe` puede reemplazar a `whisper-1` desde el panel antes del 26-feb-2027. Embeddings no tiene perfil: su modelo no se cambia desde el panel.
 - **Panel.** Columna «Parámetros de llamada» en modelos y en audio: automático o declarado. En audio se agregan, reordenan y quitan modelos.
 - **Sin verificar contra una API real.** No hay claves en el entorno donde se escribió esto. Los perfiles de familia son los medidos el 9-nov (ADR-0029); los parámetros reales de `gpt-transcribe` y de cualquier modelo nuevo los comprueba la validación al publicarlos.
-- **Lo que sigue exigiendo código.** Un parámetro que ninguna opción cubre (otro nombre de campo, otra API como Responses de OpenAI) y un proveedor nuevo.
+- **Lo que sigue exigiendo código.** Un parámetro que ninguna opción cubre (otro nombre de campo, otra API como Responses de OpenAI).
+
+## Proveedores compatibles con OpenAI como dato (30-nov-2026)
+
+§1 decía que un proveedor nuevo exige un adaptador. Deja de ser así para los que hablan Chat Completions de OpenAI en su propia URL (el endpoint OpenAI de Amazon Bedrock, Groq, Mistral, Fireworks).
+
+- **`providers` en el snapshot.** Cada entrada es `id` (slug), `label` y `baseUrl`. Los cinco con adaptador propio no van ahí. Una versión anterior se lee con la lista vacía.
+- **La clave no está en el catálogo.** Se guarda cifrada en `platform_settings` como `llm.custom_<id>_api_key` (`LlmKeyService`), por los endpoints de claves que ya existían, y se puede cargar antes de publicar para que la validación pueda llamar.
+- **Adaptador.** `OpenAICompatibleProvider` se construye desde la entrada del catálogo; `CustomProviderRegistry` guarda una instancia por id y URL. El router lo usa cuando el proveedor no tiene adaptador propio; la sonda de salud, el disyuntor y el estado por proveedor lo tratan como a cualquier otro porque ya iban por nombre.
+- **Sus modelos siempre declaran perfil.** No hay familia de la cual tomarlo: sin `params` bloquea `unknown_family`. Opciones: `max_tokens` o `max_completion_tokens`, y razonamiento `none`, `reasoning_effort: none` o `thinking: disabled`.
+- **URL segura.** Solo HTTPS, sin credenciales ni query, y nunca un host interno (loopback, rangos privados, link-local de metadatos, `.internal`, `.local`): la URL la escribe una persona en un panel y el API la llama.
+- **Validación.** Un proveedor mal formado o duplicado bloquea (`invalid_provider`, `duplicate_provider`). Los modelos de un proveedor nuevo, o cuya URL cambió, pasan por la llamada real, hecha con el adaptador del borrador.
+- **Audio.** Un proveedor declarado también puede transcribir (mismo protocolo en otra URL), y `audio-transcription.service` prueba los modelos de `media.transcription` en orden: si el primero falla, sigue el siguiente. Antes OpenAI era punto único de falla para el audio.
+- **Sin verificar contra una API real.** Ningún proveedor declarado se ha llamado todavía: no hay claves en el entorno de desarrollo. La primera validación de un borrador con Bedrock o Groq es la prueba.
+- **Lo que sigue exigiendo código.** Un proveedor con otro protocolo (como los de Anthropic y Google, que ya tienen adaptador) y la visión con un proveedor declarado.
 
 ## Consecuencias
 

@@ -76,7 +76,8 @@ export default function DataPolicyEs() {
             </p>
             <p>
               <strong className="text-text-primary">Producto:</strong> Parallly
-              (parallly-chat.cloud)
+              (parallly-chat.cloud), de Parallext, LLC, que Automation AI S.A.S distribuye y factura en
+              Colombia
             </p>
           </div>
           <p className="mt-4">

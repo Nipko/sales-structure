@@ -92,6 +92,12 @@ const PAGE_COPY: Record<string, Copy> = {
     pt: { title: "Soluções por setor", description: "Explore configurações de vendas, atendimento, CRM e reservas por tipo de negócio." },
     fr: { title: "Solutions par secteur", description: "Explorez les configurations de vente, service, CRM et réservation par activité." },
   },
+  "/nosotros": {
+    es: { title: "Nosotros", description: "Parallly es un producto de Parallext LLC. Conoce quién lo construye, dónde está registrada la empresa y cómo contactarnos." },
+    en: { title: "About us", description: "Parallly is a product of Parallext LLC. See who builds it, where the company is registered and how to reach us." },
+    pt: { title: "Sobre nós", description: "A Parallly é um produto da Parallext LLC. Veja quem a constrói, onde a empresa está registrada e como falar conosco." },
+    fr: { title: "À propos", description: "Parallly est un produit de Parallext LLC. Découvrez qui le construit, où l'entreprise est enregistrée et comment nous contacter." },
+  },
   "/support": {
     es: { title: "Orientación y soporte para tu empresa", description: "Evalúa cómo adaptar Parallly a tu negocio, conoce Parallly Assist o prepara una consulta para soporte." },
     en: { title: "Guidance and support for your business", description: "Explore how Parallly fits your business, discover Parallly Assist or prepare a support inquiry." },

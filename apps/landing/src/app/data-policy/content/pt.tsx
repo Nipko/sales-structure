@@ -78,7 +78,8 @@ export default function DataPolicyPt() {
             </p>
             <p>
               <strong className="text-text-primary">Produto:</strong> Parallly
-              (parallly-chat.cloud)
+              (parallly-chat.cloud), da Parallext, LLC, distribuído e faturado na
+              Colômbia pela Automation AI S.A.S
             </p>
           </div>
           <p className="mt-4">

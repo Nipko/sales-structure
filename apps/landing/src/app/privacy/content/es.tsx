@@ -29,16 +29,16 @@ export default function PrivacyEs() {
         Política de Privacidad
       </h1>
       <p className="text-text-muted text-sm mb-12">
-        Última actualización: 9 de agosto de 2026
+        Última actualización: 1 de diciembre de 2026
       </p>
 
       <div className="space-y-12 text-text-secondary leading-relaxed">
         {/* Intro */}
         <p>
-          En <strong className="text-text-primary">Automation AI S.A.S</strong>{" "}
-          (NIT: 902032943-1), operadora de la plataforma{" "}
-          <strong className="text-text-primary">Parallly</strong>{" "}
-          (parallly-chat.cloud), nos comprometemos a proteger la privacidad de
+          En <strong className="text-text-primary">Parallext, LLC</strong> (Wyoming, Estados Unidos), titular de la
+          plataforma <strong className="text-text-primary">Parallly</strong> (parallly-chat.cloud), y en{" "}
+          <strong className="text-text-primary">Automation AI S.A.S</strong> (NIT: 902032943-1), su distribuidora en
+          Colombia, nos comprometemos a proteger la privacidad de
           nuestros usuarios. Esta Política de Privacidad describe cómo
           recopilamos, usamos, compartimos y protegemos tu información personal
           cuando utilizas nuestros servicios.
@@ -1099,7 +1099,11 @@ export default function PrivacyEs() {
           </p>
           <div className="bg-surface rounded-xl border border-border p-6 space-y-3">
             <p>
-              <strong className="text-text-primary">Responsable:</strong>{" "}
+              <strong className="text-text-primary">Titular de Parallly:</strong>{" "}
+              Parallext, LLC (Wyoming, Estados Unidos)
+            </p>
+            <p>
+              <strong className="text-text-primary">Responsable en Colombia:</strong>{" "}
               Automation AI S.A.S
             </p>
             <p>

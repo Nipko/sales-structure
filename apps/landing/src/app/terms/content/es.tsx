@@ -31,7 +31,7 @@ export default function TermsEs() {
         Términos y Condiciones
       </h1>
       <p className="text-text-muted text-sm mb-12">
-        Última actualización: 29 de abril de 2026
+        Última actualización: 1 de diciembre de 2026
       </p>
 
       <div className="space-y-12 text-text-secondary leading-relaxed">
@@ -40,9 +40,12 @@ export default function TermsEs() {
           Estos Términos y Condiciones (en adelante, los &quot;Términos&quot;)
           regulan el acceso y uso de la plataforma{" "}
           <strong className="text-text-primary">Parallly</strong>{" "}
-          (parallly-chat.cloud), operada por{" "}
-          <strong className="text-text-primary">Automation AI S.A.S</strong>{" "}
-          (NIT: 902032943-1), con domicilio en Bogotá, Colombia. Al acceder o
+          (parallly-chat.cloud), un producto de{" "}
+          <strong className="text-text-primary">Parallext, LLC</strong>, sociedad de responsabilidad limitada constituida en Wyoming,
+          Estados Unidos. En Colombia, la contratación, la facturación
+          electrónica y el cobro los realiza{" "}
+          <strong className="text-text-primary">Automation AI S.A.S</strong> (NIT: 902032943-1), con domicilio en
+          Bogotá, como distribuidora de Parallly. Al acceder o
           utilizar el servicio, aceptas estos Términos en su totalidad.
         </p>
 
@@ -277,7 +280,7 @@ export default function TermsEs() {
           <ul className="list-disc pl-6 space-y-2">
             <li>
               Parallly, incluyendo su software, diseño, logos, marcas y
-              documentación, es propiedad exclusiva de Automation AI S.A.S o
+              documentación, es propiedad exclusiva de Parallext, LLC o
               sus licenciantes.
             </li>
             <li>
@@ -358,7 +361,7 @@ export default function TermsEs() {
               responsable de supervisar y validar el contenido generado.
             </li>
             <li>
-              En ningún caso la responsabilidad total de Automation AI S.A.S
+              En ningún caso la responsabilidad total de Parallext, LLC y Automation AI S.A.S, en conjunto,
               excederá el monto total pagado por el cliente durante los 12 meses
               anteriores al evento que dio lugar a la reclamación.
             </li>
@@ -383,7 +386,7 @@ export default function TermsEs() {
           </h2>
           <p>
             El cliente se compromete a indemnizar, defender y mantener indemne a
-            Automation AI S.A.S, sus directores, empleados, agentes y afiliados,
+            Parallext, LLC, Automation AI S.A.S, sus directores, empleados, agentes y afiliados,
             de y contra cualquier reclamación, daño, pérdida, responsabilidad,
             costo y gasto (incluyendo honorarios de abogados) que surjan de o
             estén relacionados con: (a) el uso del servicio por parte del
@@ -496,7 +499,7 @@ export default function TermsEs() {
             <li>
               <strong className="text-text-primary">Cesión:</strong> el cliente
               no podrá ceder ni transferir estos Términos sin el consentimiento
-              previo por escrito de Automation AI S.A.S.
+              previo por escrito de Parallext, LLC.
             </li>
             <li>
               <strong className="text-text-primary">
@@ -517,8 +520,7 @@ export default function TermsEs() {
             <li>
               <strong className="text-text-primary">Notificaciones:</strong> las
               notificaciones legales se enviarán al correo electrónico
-              registrado en la cuenta del cliente. Las notificaciones a
-              Automation AI S.A.S deben dirigirse a{" "}
+              registrado en la cuenta del cliente. Las notificaciones a Parallext, LLC o a Automation AI S.A.S deben dirigirse a{" "}
               <a
                 href="mailto:cloud.manager@parallext.com"
                 className="text-accent hover:underline"
@@ -674,7 +676,11 @@ export default function TermsEs() {
           </h2>
           <div className="bg-surface rounded-xl border border-border p-6 space-y-3">
             <p>
-              <strong className="text-text-primary">Razón social:</strong>{" "}
+              <strong className="text-text-primary">Titular de Parallly:</strong>{" "}
+              Parallext, LLC (Wyoming, Estados Unidos)
+            </p>
+            <p>
+              <strong className="text-text-primary">Distribuidora en Colombia:</strong>{" "}
               Automation AI S.A.S
             </p>
             <p>

@@ -18,6 +18,7 @@ export const routes = {
   whatsappCosts: "/costos-whatsapp",
   compareMetaBusinessAgent: "/comparar/meta-business-agent",
   support: "/support",
+  about: "/nosotros",
   privacy: "/privacy",
   terms: "/terms",
   dataPolicy: "/data-policy",

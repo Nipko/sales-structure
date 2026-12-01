@@ -481,6 +481,46 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://parallly-chat.cloud/es/nosotros</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://parallly-chat.cloud/es/nosotros" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://parallly-chat.cloud/en/nosotros" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://parallly-chat.cloud/pt/nosotros" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://parallly-chat.cloud/fr/nosotros" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://parallly-chat.cloud/es/nosotros" />
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://parallly-chat.cloud/en/nosotros</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://parallly-chat.cloud/es/nosotros" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://parallly-chat.cloud/en/nosotros" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://parallly-chat.cloud/pt/nosotros" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://parallly-chat.cloud/fr/nosotros" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://parallly-chat.cloud/es/nosotros" />
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://parallly-chat.cloud/pt/nosotros</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://parallly-chat.cloud/es/nosotros" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://parallly-chat.cloud/en/nosotros" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://parallly-chat.cloud/pt/nosotros" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://parallly-chat.cloud/fr/nosotros" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://parallly-chat.cloud/es/nosotros" />
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://parallly-chat.cloud/fr/nosotros</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://parallly-chat.cloud/es/nosotros" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://parallly-chat.cloud/en/nosotros" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://parallly-chat.cloud/pt/nosotros" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://parallly-chat.cloud/fr/nosotros" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://parallly-chat.cloud/es/nosotros" />
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://parallly-chat.cloud/es/privacy</loc>
     <xhtml:link rel="alternate" hreflang="es" href="https://parallly-chat.cloud/es/privacy" />
     <xhtml:link rel="alternate" hreflang="en" href="https://parallly-chat.cloud/en/privacy" />

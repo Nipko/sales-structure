@@ -8,7 +8,7 @@ const LOCALES = ['es', 'en', 'pt', 'fr'];
 const STATIC = [
   '/', '/precios', '/costos-whatsapp', '/comparar/meta-business-agent', '/soluciones',
   '/producto', '/producto/agente-ia', '/producto/canales', '/producto/reservas',
-  '/producto/crm', '/producto/app-android', '/support', '/privacy', '/terms',
+  '/producto/crm', '/producto/app-android', '/support', '/nosotros', '/privacy', '/terms',
   '/data-policy', '/data-deletion', '/producto/conocimiento', '/producto/parallly-assist', '/producto/calidad',
 ];
 

@@ -35,10 +35,9 @@ export default function PrivacyFr() {
       <div className="space-y-12 text-text-secondary leading-relaxed">
         {/* Intro */}
         <p>
-          Chez <strong className="text-text-primary">Parallext, LLC</strong> (Wyoming, États-Unis), titulaire de la
-          plateforme <strong className="text-text-primary">Parallly</strong> (parallly-chat.cloud), et chez{" "}
-          <strong className="text-text-primary">Automation AI S.A.S</strong> (NIT : 902032943-1), son distributeur en
-          Colombie, nous nous engageons à protéger la vie privée
+          Chez <strong className="text-text-primary">Parallext, LLC</strong> (Wyoming, États-Unis), opérateur de la plateforme{" "}
+          <strong className="text-text-primary">Parallly</strong>{" "}
+          (parallly-chat.cloud), nous nous engageons à protéger la vie privée
           de nos utilisateurs. La présente Politique de confidentialité décrit
           comment nous collectons, utilisons, partageons et protégeons vos
           informations personnelles lorsque vous utilisez nos services.
@@ -1160,15 +1159,10 @@ export default function PrivacyFr() {
           </p>
           <div className="bg-surface rounded-xl border border-border p-6 space-y-3">
             <p>
-              <strong className="text-text-primary">Titulaire de Parallly :</strong>{" "}
-              Parallext, LLC (Wyoming, États-Unis)
-            </p>
-            <p>
-              <strong className="text-text-primary">Responsable en Colombie :</strong>{" "}
-              Automation AI S.A.S
-            </p>
-            <p>
-              <strong className="text-text-primary">NIT :</strong> 902032943-1
+              <strong className="text-text-primary">
+                Responsable du traitement :
+              </strong>{" "}
+              Parallext, LLC
             </p>
             <p>
               <strong className="text-text-primary">
@@ -1199,8 +1193,7 @@ export default function PrivacyFr() {
               </a>
             </p>
             <p>
-              <strong className="text-text-primary">Adresse :</strong>{" "}
-              Bogotá, Colombie
+              <strong className="text-text-primary">Adresse :</strong>{" "} Wyoming, États-Unis
             </p>
             <p>
               <strong className="text-text-primary">Site web :</strong>{" "}

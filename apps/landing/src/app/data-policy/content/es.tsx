@@ -29,7 +29,7 @@ export default function DataPolicyEs() {
         Política de Tratamiento de Datos Personales
       </h1>
       <p className="text-text-muted text-sm mb-4">
-        Última actualización: 9 de agosto de 2026
+        Última actualización: 1 de diciembre de 2026
       </p>
       <p className="text-text-muted text-sm mb-12">
         Conforme a la Ley Estatutaria 1581 de 2012, el Decreto Reglamentario
@@ -45,14 +45,10 @@ export default function DataPolicyEs() {
           <div className="bg-surface rounded-xl border border-border p-6 space-y-3">
             <p>
               <strong className="text-text-primary">Razón social:</strong>{" "}
-              Automation AI S.A.S
+              Parallext, LLC
             </p>
             <p>
-              <strong className="text-text-primary">NIT:</strong> 902032943-1
-            </p>
-            <p>
-              <strong className="text-text-primary">Domicilio:</strong> Bogotá,
-              D.C., Colombia
+              <strong className="text-text-primary">Domicilio:</strong> Wyoming, Estados Unidos
             </p>
             <p>
               <strong className="text-text-primary">Correo electrónico:</strong>{" "}
@@ -76,12 +72,11 @@ export default function DataPolicyEs() {
             </p>
             <p>
               <strong className="text-text-primary">Producto:</strong> Parallly
-              (parallly-chat.cloud), de Parallext, LLC, que Automation AI S.A.S distribuye y factura en
-              Colombia
+              (parallly-chat.cloud)
             </p>
           </div>
           <p className="mt-4">
-            Automation AI S.A.S (en adelante, &quot;la Empresa&quot;), en su
+            Parallext, LLC (en adelante, &quot;la Empresa&quot;), en su
             calidad de responsable del tratamiento de datos personales, da
             cumplimiento a la Ley 1581 de 2012, el Decreto 1377 de 2013 y demás
             normas que las complementen, modifiquen o adicionen, mediante la
@@ -267,7 +262,7 @@ export default function DataPolicyEs() {
           <ul className="list-disc pl-6 space-y-2">
             <li>
               <strong className="text-text-primary">
-                Automation AI S.A.S:
+                Parallext, LLC:
               </strong>{" "}
               como responsable del tratamiento.
             </li>
@@ -386,8 +381,7 @@ export default function DataPolicyEs() {
               </a>
             </p>
             <p>
-              <strong className="text-text-primary">Dirección:</strong> Bogotá,
-              D.C., Colombia
+              <strong className="text-text-primary">Dirección:</strong> Wyoming, Estados Unidos
             </p>
           </div>
           <p className="mt-4">

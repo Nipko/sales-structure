@@ -35,10 +35,9 @@ export default function PrivacyEn() {
       <div className="space-y-12 text-text-secondary leading-relaxed">
         {/* Intro */}
         <p>
-          At <strong className="text-text-primary">Parallext, LLC</strong> (Wyoming, United States), owner of the{" "}
-          <strong className="text-text-primary">Parallly</strong> platform (parallly-chat.cloud), and at{" "}
-          <strong className="text-text-primary">Automation AI S.A.S</strong> (NIT: 902032943-1), its distributor in
-          Colombia, we are committed to protecting the
+          At <strong className="text-text-primary">Parallext, LLC</strong> (Wyoming, United States), operator of the{" "}
+          <strong className="text-text-primary">Parallly</strong>{" "}
+          platform (parallly-chat.cloud), we are committed to protecting the
           privacy of our users. This Privacy Policy describes how we collect,
           use, share, and protect your personal information when you use our
           services.
@@ -1072,15 +1071,8 @@ export default function PrivacyEn() {
           </p>
           <div className="bg-surface rounded-xl border border-border p-6 space-y-3">
             <p>
-              <strong className="text-text-primary">Owner of Parallly:</strong>{" "}
-              Parallext, LLC (Wyoming, United States)
-            </p>
-            <p>
-              <strong className="text-text-primary">Controller in Colombia:</strong>{" "}
-              Automation AI S.A.S
-            </p>
-            <p>
-              <strong className="text-text-primary">NIT:</strong> 902032943-1
+              <strong className="text-text-primary">Controller:</strong>{" "}
+              Parallext, LLC
             </p>
             <p>
               <strong className="text-text-primary">
@@ -1107,8 +1099,7 @@ export default function PrivacyEn() {
               </a>
             </p>
             <p>
-              <strong className="text-text-primary">Address:</strong> Bogotá,
-              Colombia
+              <strong className="text-text-primary">Address:</strong> Wyoming, United States
             </p>
             <p>
               <strong className="text-text-primary">Website:</strong>{" "}

@@ -10,8 +10,6 @@ export default function AboutPage() {
   const facts = [
     { label: t("facts.legalName"), value: COMPANY_LEGAL_NAME },
     { label: t("facts.registered"), value: t("facts.registeredValue") },
-    { label: t("facts.operations"), value: t("facts.operationsValue") },
-    { label: t("facts.colombia"), value: t("facts.colombiaValue") },
   ];
   return <div className="reference-page">
     <section className="px-6 text-center"><div className="mx-auto">

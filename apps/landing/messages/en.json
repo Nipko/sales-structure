@@ -62,7 +62,7 @@
     "footerBrandDesc": "Service, sales and follow-up in one platform. Set it up for your business with guidance from Parallly Assist.",
     "footerMetaIntegration": "Channels connected through Meta APIs",
     "footerPaymentIntegration": "Subscriptions processed by Wompi in Colombia and Stripe outside Colombia",
-    "footerMadeBy": "Built by Parallext in Bogotá, Colombia",
+    "footerMadeBy": "A product of Parallext, LLC",
     "footerCopyright": "© {year} Parallext, LLC. All rights reserved.",
     "menuAriaLabel": "Menu",
     "skipToContent": "Skip to content",
@@ -89,15 +89,11 @@
     "title": "The company behind Parallly",
     "subtitle": "Parallly is a product of Parallext. Here is who builds it, where the company is registered and how to reach us.",
     "companyTitle": "The company",
-    "companyBody": "{company} is a limited liability company registered in Wyoming, United States, in August 2026. The product is developed from Bogotá, Colombia.",
+    "companyBody": "{company} is a limited liability company registered in Wyoming, United States, in August 2026.",
     "facts": {
       "legalName": "Legal name",
       "registered": "Registration",
       "registeredValue": "Wyoming, United States, August 2026",
-      "operations": "Operations",
-      "operationsValue": "Bogotá, Colombia",
-      "colombia": "In Colombia",
-      "colombiaValue": "Automation AI S.A.S (NIT 902032943-1) contracts and invoices Parallly as its distributor",
       "contact": "Contact"
     },
     "founderTitle": "Who builds it",
@@ -827,7 +823,7 @@
     "guarantees": "✓ 5 self-service channels · ✓ 4 languages · ✓ all three charges explained before you buy"
   },
   "footer": {
-    "brandDesc": "The conversational AI platform for Latin American SMBs. Made with ♥ from Bogotá.",
+    "brandDesc": "The conversational AI platform for Latin American SMBs.",
     "product": "Product",
     "company": "Company",
     "legal": "Legal",
@@ -843,7 +839,7 @@
     "verticals": "Industries",
     "contact": "Contact",
     "support": "Support",
-    "madeBy": "Built by Parallext in Bogotá, Colombia",
+    "madeBy": "A product of Parallext, LLC",
     "copyright": "© {year} Parallext, LLC. All rights reserved.",
     "madeWith": "Made with ❤️ in Latin America",
     "seeHow": "See how it works ↓",

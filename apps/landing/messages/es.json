@@ -62,7 +62,7 @@
     "footerBrandDesc": "Atención, ventas y seguimiento en una plataforma. Configúrala para tu negocio con Parallly Assist como guía.",
     "footerMetaIntegration": "Canales conectados mediante las APIs de Meta",
     "footerPaymentIntegration": "Suscripciones procesadas por Wompi en Colombia y Stripe fuera de Colombia",
-    "footerMadeBy": "Desarrollado por Parallext en Bogotá, Colombia",
+    "footerMadeBy": "Un producto de Parallext, LLC",
     "footerCopyright": "© {year} Parallext, LLC. Todos los derechos reservados.",
     "menuAriaLabel": "Menú",
     "skipToContent": "Saltar al contenido",
@@ -89,15 +89,11 @@
     "title": "La empresa detrás de Parallly",
     "subtitle": "Parallly es un producto de Parallext. Aquí está quién lo construye, dónde está registrada la empresa y cómo contactarnos.",
     "companyTitle": "La empresa",
-    "companyBody": "{company} es una sociedad de responsabilidad limitada registrada en Wyoming, Estados Unidos, en agosto de 2026. El producto se desarrolla desde Bogotá, Colombia.",
+    "companyBody": "{company} es una sociedad de responsabilidad limitada registrada en Wyoming, Estados Unidos, en agosto de 2026.",
     "facts": {
       "legalName": "Razón social",
       "registered": "Registro",
       "registeredValue": "Wyoming, Estados Unidos, agosto de 2026",
-      "operations": "Operación",
-      "operationsValue": "Bogotá, Colombia",
-      "colombia": "En Colombia",
-      "colombiaValue": "Automation AI S.A.S (NIT 902032943-1) contrata y factura Parallly como distribuidora",
       "contact": "Contacto"
     },
     "founderTitle": "Quién lo construye",
@@ -827,7 +823,7 @@
     "guarantees": "✓ 5 canales de autoservicio · ✓ 4 idiomas · ✓ los tres cobros explicados antes de contratar"
   },
   "footer": {
-    "brandDesc": "La plataforma de IA conversacional para PYMES de Latinoamérica. Hecho con ♥ desde Bogotá.",
+    "brandDesc": "La plataforma de IA conversacional para PYMES de Latinoamérica.",
     "product": "Producto",
     "company": "Empresa",
     "legal": "Legal",
@@ -843,7 +839,7 @@
     "verticals": "Industrias",
     "contact": "Contacto",
     "support": "Soporte",
-    "madeBy": "Desarrollado por Parallext en Bogotá, Colombia",
+    "madeBy": "Un producto de Parallext, LLC",
     "copyright": "© {year} Parallext, LLC. Todos los derechos reservados.",
     "madeWith": "Hecho con ❤️ en Latinoamérica",
     "seeHow": "Mira cómo funciona ↓",

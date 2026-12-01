@@ -29,7 +29,7 @@ export default function DataPolicyEn() {
         Personal Data Treatment Policy
       </h1>
       <p className="text-text-muted text-sm mb-4">
-        Last updated: August 9, 2026
+        Last updated: December 1, 2026
       </p>
       <p className="text-text-muted text-sm mb-12">
         Issued in accordance with Ley Estatutaria 1581 de 2012 (Colombia&apos;s
@@ -47,14 +47,10 @@ export default function DataPolicyEn() {
           <div className="bg-surface rounded-xl border border-border p-6 space-y-3">
             <p>
               <strong className="text-text-primary">Legal name:</strong>{" "}
-              Automation AI S.A.S
+              Parallext, LLC
             </p>
             <p>
-              <strong className="text-text-primary">NIT:</strong> 902032943-1
-            </p>
-            <p>
-              <strong className="text-text-primary">Address:</strong> Bogotá,
-              D.C., Colombia
+              <strong className="text-text-primary">Address:</strong> Wyoming, United States
             </p>
             <p>
               <strong className="text-text-primary">Email:</strong>{" "}
@@ -78,12 +74,11 @@ export default function DataPolicyEn() {
             </p>
             <p>
               <strong className="text-text-primary">Product:</strong> Parallly
-              (parallly-chat.cloud), owned by Parallext, LLC and distributed and invoiced
-              in Colombia by Automation AI S.A.S
+              (parallly-chat.cloud)
             </p>
           </div>
           <p className="mt-4">
-            Automation AI S.A.S (hereinafter, &quot;the Company&quot;), in its
+            Parallext, LLC (hereinafter, &quot;the Company&quot;), in its
             capacity as data controller, complies with Ley 1581 de 2012
             (Colombia&apos;s Data Protection Law), Decreto 1377 de 2013 and
             other rules that complement, modify or supplement them, by means of
@@ -269,7 +264,7 @@ export default function DataPolicyEn() {
           <ul className="list-disc pl-6 space-y-2">
             <li>
               <strong className="text-text-primary">
-                Automation AI S.A.S:
+                Parallext, LLC:
               </strong>{" "}
               as data controller.
             </li>
@@ -387,8 +382,7 @@ export default function DataPolicyEn() {
               </a>
             </p>
             <p>
-              <strong className="text-text-primary">Address:</strong> Bogotá,
-              D.C., Colombia
+              <strong className="text-text-primary">Address:</strong> Wyoming, United States
             </p>
           </div>
           <p className="mt-4">

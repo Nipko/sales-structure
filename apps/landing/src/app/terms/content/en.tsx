@@ -31,7 +31,7 @@ export default function TermsEn() {
         Terms and Conditions
       </h1>
       <p className="text-text-muted text-sm mb-12">
-        Last updated: 1 December 2026
+        Last updated: December 1, 2026
       </p>
 
       <div className="space-y-12 text-text-secondary leading-relaxed">
@@ -42,10 +42,7 @@ export default function TermsEn() {
           <strong className="text-text-primary">Parallly</strong>{" "}
           platform (parallly-chat.cloud), a product of{" "}
           <strong className="text-text-primary">Parallext, LLC</strong>, a limited liability company organized in Wyoming,
-          United States. In Colombia, contracting, electronic invoicing and
-          collection are handled by{" "}
-          <strong className="text-text-primary">Automation AI S.A.S</strong> (NIT: 902032943-1), based in Bogotá, as
-          the distributor of Parallly. By
+          United States. By
           accessing or using the service, you accept these Terms in their
           entirety.
         </p>
@@ -203,8 +200,7 @@ export default function TermsEn() {
               providers. We do not store credit-card data on our servers.
             </li>
             <li>
-              Invoices are issued electronically in accordance with current
-              Colombian regulations.
+              Invoices are issued electronically.
             </li>
             <li>
               Prices do not include applicable taxes, which will be calculated
@@ -360,7 +356,7 @@ export default function TermsEn() {
               responsible for supervising and validating the generated content.
             </li>
             <li>
-              In no event shall the total liability of Parallext, LLC and Automation AI S.A.S, combined,
+              In no event shall the total liability of Parallext, LLC
               exceed the total amount paid by the customer during the 12 months
               preceding the event giving rise to the claim.
             </li>
@@ -385,7 +381,7 @@ export default function TermsEn() {
           </h2>
           <p>
             The customer agrees to indemnify, defend and hold harmless
-            Parallext, LLC, Automation AI S.A.S, their directors, employees, agents and
+            Parallext, LLC, its directors, employees, agents and
             affiliates, from and against any claim, damage, loss, liability,
             cost or expense (including attorneys&apos; fees) arising out of or
             related to: (a) the customer&apos;s use of the service, (b) the
@@ -514,7 +510,7 @@ export default function TermsEn() {
             <li>
               <strong className="text-text-primary">Notices:</strong> legal
               notices will be sent to the email address registered in the
-              customer&apos;s account. Notices to Parallext, LLC or Automation AI S.A.S must be
+              customer&apos;s account. Notices to Parallext, LLC must be
               sent to{" "}
               <a
                 href="mailto:cloud.manager@parallext.com"
@@ -664,19 +660,11 @@ export default function TermsEn() {
           </h2>
           <div className="bg-surface rounded-xl border border-border p-6 space-y-3">
             <p>
-              <strong className="text-text-primary">Owner of Parallly:</strong>{" "}
-              Parallext, LLC (Wyoming, United States)
+              <strong className="text-text-primary">Legal name:</strong>{" "}
+              Parallext, LLC
             </p>
             <p>
-              <strong className="text-text-primary">Distributor in Colombia:</strong>{" "}
-              Automation AI S.A.S
-            </p>
-            <p>
-              <strong className="text-text-primary">NIT:</strong> 902032943-1
-            </p>
-            <p>
-              <strong className="text-text-primary">Address:</strong> Bogotá,
-              Colombia
+              <strong className="text-text-primary">Address:</strong> Wyoming, United States
             </p>
             <p>
               <strong className="text-text-primary">Email:</strong>{" "}

@@ -41,11 +41,8 @@ export default function TermsEs() {
           regulan el acceso y uso de la plataforma{" "}
           <strong className="text-text-primary">Parallly</strong>{" "}
           (parallly-chat.cloud), un producto de{" "}
-          <strong className="text-text-primary">Parallext, LLC</strong>, sociedad de responsabilidad limitada constituida en Wyoming,
-          Estados Unidos. En Colombia, la contratación, la facturación
-          electrónica y el cobro los realiza{" "}
-          <strong className="text-text-primary">Automation AI S.A.S</strong> (NIT: 902032943-1), con domicilio en
-          Bogotá, como distribuidora de Parallly. Al acceder o
+          <strong className="text-text-primary">Parallext, LLC</strong>, sociedad de responsabilidad limitada constituida en
+          Wyoming, Estados Unidos. Al acceder o
           utilizar el servicio, aceptas estos Términos en su totalidad.
         </p>
 
@@ -204,8 +201,7 @@ export default function TermsEs() {
               servidores.
             </li>
             <li>
-              Las facturas se emiten electrónicamente conforme a la normativa
-              colombiana vigente.
+              Las facturas se emiten electrónicamente.
             </li>
             <li>
               Los precios no incluyen impuestos aplicables, los cuales se
@@ -361,7 +357,7 @@ export default function TermsEs() {
               responsable de supervisar y validar el contenido generado.
             </li>
             <li>
-              En ningún caso la responsabilidad total de Parallext, LLC y Automation AI S.A.S, en conjunto,
+              En ningún caso la responsabilidad total de Parallext, LLC
               excederá el monto total pagado por el cliente durante los 12 meses
               anteriores al evento que dio lugar a la reclamación.
             </li>
@@ -386,7 +382,7 @@ export default function TermsEs() {
           </h2>
           <p>
             El cliente se compromete a indemnizar, defender y mantener indemne a
-            Parallext, LLC, Automation AI S.A.S, sus directores, empleados, agentes y afiliados,
+            Parallext, LLC, sus directores, empleados, agentes y afiliados,
             de y contra cualquier reclamación, daño, pérdida, responsabilidad,
             costo y gasto (incluyendo honorarios de abogados) que surjan de o
             estén relacionados con: (a) el uso del servicio por parte del
@@ -520,7 +516,8 @@ export default function TermsEs() {
             <li>
               <strong className="text-text-primary">Notificaciones:</strong> las
               notificaciones legales se enviarán al correo electrónico
-              registrado en la cuenta del cliente. Las notificaciones a Parallext, LLC o a Automation AI S.A.S deben dirigirse a{" "}
+              registrado en la cuenta del cliente. Las notificaciones a
+              Parallext, LLC deben dirigirse a{" "}
               <a
                 href="mailto:cloud.manager@parallext.com"
                 className="text-accent hover:underline"
@@ -676,19 +673,11 @@ export default function TermsEs() {
           </h2>
           <div className="bg-surface rounded-xl border border-border p-6 space-y-3">
             <p>
-              <strong className="text-text-primary">Titular de Parallly:</strong>{" "}
-              Parallext, LLC (Wyoming, Estados Unidos)
+              <strong className="text-text-primary">Razón social:</strong>{" "}
+              Parallext, LLC
             </p>
             <p>
-              <strong className="text-text-primary">Distribuidora en Colombia:</strong>{" "}
-              Automation AI S.A.S
-            </p>
-            <p>
-              <strong className="text-text-primary">NIT:</strong> 902032943-1
-            </p>
-            <p>
-              <strong className="text-text-primary">Dirección:</strong> Bogotá,
-              Colombia
+              <strong className="text-text-primary">Dirección:</strong> Wyoming, Estados Unidos
             </p>
             <p>
               <strong className="text-text-primary">Correo:</strong>{" "}

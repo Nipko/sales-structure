@@ -42,10 +42,7 @@ export default function TermsPt() {
           <strong className="text-text-primary">Parallly</strong>{" "}
           (parallly-chat.cloud), um produto da{" "}
           <strong className="text-text-primary">Parallext, LLC</strong>, sociedade de responsabilidade limitada constituída no
-          Wyoming, Estados Unidos. Na Colômbia, a contratação, o faturamento
-          eletrônico e a cobrança são realizados pela{" "}
-          <strong className="text-text-primary">Automation AI S.A.S</strong> (NIT: 902032943-1), com sede em Bogotá,
-          como distribuidora do Parallly. Ao acessar ou
+          Wyoming, Estados Unidos. Ao acessar ou
           utilizar o serviço, você aceita estes Termos em sua totalidade.
         </p>
 
@@ -203,8 +200,7 @@ export default function TermsPt() {
               em nossos servidores.
             </li>
             <li>
-              As faturas são emitidas eletronicamente em conformidade com a
-              regulamentação colombiana vigente.
+              As faturas são emitidas eletronicamente.
             </li>
             <li>
               Os preços não incluem impostos aplicáveis, que serão calculados
@@ -359,7 +355,7 @@ export default function TermsPt() {
               supervisionar e validar o conteúdo gerado.
             </li>
             <li>
-              Em nenhum caso a responsabilidade total da Parallext, LLC e da Automation AI S.A.S, em conjunto,
+              Em nenhum caso a responsabilidade total da Parallext, LLC
               excederá o valor total pago pelo cliente nos 12 meses anteriores
               ao evento que deu origem à reclamação.
             </li>
@@ -384,7 +380,7 @@ export default function TermsPt() {
           </h2>
           <p>
             O cliente compromete-se a indenizar, defender e isentar a
-            Parallext, LLC, Automation AI S.A.S, seus diretores, funcionários, agentes e
+            Parallext, LLC, seus diretores, funcionários, agentes e
             afiliados, de e contra qualquer reclamação, dano, perda,
             responsabilidade, custo e despesa (incluindo honorários
             advocatícios) decorrentes ou relacionados a: (a) o uso do serviço
@@ -515,7 +511,7 @@ export default function TermsPt() {
             <li>
               <strong className="text-text-primary">Notificações:</strong> as
               notificações legais serão enviadas para o e-mail registrado na
-              conta do cliente. As notificações para a Parallext, LLC ou para a Automation AI S.A.S
+              conta do cliente. As notificações para a Parallext, LLC
               devem ser enviadas para{" "}
               <a
                 href="mailto:cloud.manager@parallext.com"
@@ -670,19 +666,11 @@ export default function TermsPt() {
           </h2>
           <div className="bg-surface rounded-xl border border-border p-6 space-y-3">
             <p>
-              <strong className="text-text-primary">Titular do Parallly:</strong>{" "}
-              Parallext, LLC (Wyoming, Estados Unidos)
+              <strong className="text-text-primary">Razão social:</strong>{" "}
+              Parallext, LLC
             </p>
             <p>
-              <strong className="text-text-primary">Distribuidora na Colômbia:</strong>{" "}
-              Automation AI S.A.S
-            </p>
-            <p>
-              <strong className="text-text-primary">NIT:</strong> 902032943-1
-            </p>
-            <p>
-              <strong className="text-text-primary">Endereço:</strong> Bogotá,
-              Colômbia
+              <strong className="text-text-primary">Endereço:</strong> Wyoming, Estados Unidos
             </p>
             <p>
               <strong className="text-text-primary">E-mail:</strong>{" "}

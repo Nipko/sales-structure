@@ -29,7 +29,7 @@ export default function DataPolicyFr() {
         Politique de Traitement des Données Personnelles
       </h1>
       <p className="text-text-muted text-sm mb-4">
-        Dernière mise à jour : 9 août 2026
+        Dernière mise à jour : 1er décembre 2026
       </p>
       <p className="text-text-muted text-sm mb-12">
         Conformément à la Ley Estatutaria 1581 de 2012 (loi colombienne sur la
@@ -47,14 +47,10 @@ export default function DataPolicyFr() {
           <div className="bg-surface rounded-xl border border-border p-6 space-y-3">
             <p>
               <strong className="text-text-primary">Raison sociale :</strong>{" "}
-              Automation AI S.A.S
+              Parallext, LLC
             </p>
             <p>
-              <strong className="text-text-primary">NIT :</strong> 902032943-1
-            </p>
-            <p>
-              <strong className="text-text-primary">Domicile :</strong> Bogotá,
-              D.C., Colombie
+              <strong className="text-text-primary">Domicile :</strong> Wyoming, États-Unis
             </p>
             <p>
               <strong className="text-text-primary">E-mail :</strong>{" "}
@@ -78,12 +74,11 @@ export default function DataPolicyFr() {
             </p>
             <p>
               <strong className="text-text-primary">Produit :</strong> Parallly
-              (parallly-chat.cloud), propriété de Parallext, LLC, distribué et facturé en
-              Colombie par Automation AI S.A.S
+              (parallly-chat.cloud)
             </p>
           </div>
           <p className="mt-4">
-            Automation AI S.A.S (ci-après, « la Société »), en sa qualité de
+            Parallext, LLC (ci-après, « la Société »), en sa qualité de
             responsable du traitement des données personnelles, se conforme à
             la Ley 1581 de 2012 (loi colombienne sur la protection des
             données), au Decreto 1377 de 2013 et aux autres normes qui les
@@ -280,7 +275,7 @@ export default function DataPolicyFr() {
           <ul className="list-disc pl-6 space-y-2">
             <li>
               <strong className="text-text-primary">
-                Automation AI S.A.S :
+                Parallext, LLC :
               </strong>{" "}
               en tant que responsable du traitement.
             </li>
@@ -401,8 +396,7 @@ export default function DataPolicyFr() {
               </a>
             </p>
             <p>
-              <strong className="text-text-primary">Adresse :</strong> Bogotá,
-              D.C., Colombie
+              <strong className="text-text-primary">Adresse :</strong> Wyoming, États-Unis
             </p>
           </div>
           <p className="mt-4">

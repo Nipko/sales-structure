@@ -35,10 +35,9 @@ export default function PrivacyPt() {
       <div className="space-y-12 text-text-secondary leading-relaxed">
         {/* Intro */}
         <p>
-          Na <strong className="text-text-primary">Parallext, LLC</strong> (Wyoming, Estados Unidos), titular da
-          plataforma <strong className="text-text-primary">Parallly</strong> (parallly-chat.cloud), e na{" "}
-          <strong className="text-text-primary">Automation AI S.A.S</strong> (NIT: 902032943-1), sua distribuidora na
-          Colômbia, comprometemo-nos a proteger a privacidade dos
+          Na <strong className="text-text-primary">Parallext, LLC</strong> (Wyoming, Estados Unidos), operadora da plataforma{" "}
+          <strong className="text-text-primary">Parallly</strong>{" "}
+          (parallly-chat.cloud), comprometemo-nos a proteger a privacidade dos
           nossos usuários. Esta Política de Privacidade descreve como
           coletamos, usamos, compartilhamos e protegemos suas informações
           pessoais quando você utiliza nossos serviços.
@@ -1110,15 +1109,8 @@ export default function PrivacyPt() {
           </p>
           <div className="bg-surface rounded-xl border border-border p-6 space-y-3">
             <p>
-              <strong className="text-text-primary">Titular do Parallly:</strong>{" "}
-              Parallext, LLC (Wyoming, Estados Unidos)
-            </p>
-            <p>
-              <strong className="text-text-primary">Controlador na Colômbia:</strong>{" "}
-              Automation AI S.A.S
-            </p>
-            <p>
-              <strong className="text-text-primary">NIT:</strong> 902032943-1
+              <strong className="text-text-primary">Controlador:</strong>{" "}
+              Parallext, LLC
             </p>
             <p>
               <strong className="text-text-primary">
@@ -1145,8 +1137,7 @@ export default function PrivacyPt() {
               </a>
             </p>
             <p>
-              <strong className="text-text-primary">Endereço:</strong> Bogotá,
-              Colômbia
+              <strong className="text-text-primary">Endereço:</strong> Wyoming, Estados Unidos
             </p>
             <p>
               <strong className="text-text-primary">Site:</strong>{" "}

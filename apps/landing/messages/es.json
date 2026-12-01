@@ -63,7 +63,7 @@
     "footerMetaIntegration": "Canales conectados mediante las APIs de Meta",
     "footerPaymentIntegration": "Suscripciones procesadas por Wompi en Colombia y Stripe fuera de Colombia",
     "footerMadeBy": "Desarrollado por Parallext en Bogotá, Colombia",
-    "footerCopyright": "© {year} Parallly. Todos los derechos reservados.",
+    "footerCopyright": "© {year} Parallext, LLC. Todos los derechos reservados.",
     "menuAriaLabel": "Menú",
     "skipToContent": "Saltar al contenido",
     "languageAriaLabel": "Idioma del sitio",
@@ -83,6 +83,31 @@
     "menuKnowledgeDesc": "La información que respalda a tu agente",
     "menuQuality": "Calidad y control",
     "menuQualityDesc": "Prueba, revisa y mejora la atención"
+  },
+  "aboutPage": {
+    "eyebrow": "Nosotros",
+    "title": "La empresa detrás de Parallly",
+    "subtitle": "Parallly es un producto de Parallext. Aquí está quién lo construye, dónde está registrada la empresa y cómo contactarnos.",
+    "companyTitle": "La empresa",
+    "companyBody": "{company} es una sociedad de responsabilidad limitada registrada en Wyoming, Estados Unidos, en agosto de 2026. El producto se desarrolla desde Bogotá, Colombia.",
+    "facts": {
+      "legalName": "Razón social",
+      "registered": "Registro",
+      "registeredValue": "Wyoming, Estados Unidos, agosto de 2026",
+      "operations": "Operación",
+      "operationsValue": "Bogotá, Colombia",
+      "colombia": "En Colombia",
+      "colombiaValue": "Automation AI S.A.S (NIT 902032943-1) contrata y factura Parallly como distribuidora",
+      "contact": "Contacto"
+    },
+    "founderTitle": "Quién lo construye",
+    "founderRole": "Fundador de {company}",
+    "founderBody": "Parallext es una empresa de un solo fundador. {name} dirige el producto y su desarrollo, y responde por el soporte a los negocios que usan Parallly.",
+    "productTitle": "Qué hacemos",
+    "productBody": "Con Parallly un negocio atiende y vende por WhatsApp, Instagram, Messenger, Telegram y un chat web, con agentes de IA que responden a partir de la información del propio negocio. Cuando una conversación necesita a una persona, pasa a la bandeja del equipo.",
+    "marketBody": "Está pensado para negocios de América Latina y se ofrece en español, inglés, portugués y francés.",
+    "productCta": "Ver el producto",
+    "supportCta": "Ir a soporte"
   },
   "supportPage": {
     "eyebrow": "Acompañamiento para tu empresa",
@@ -819,7 +844,7 @@
     "contact": "Contacto",
     "support": "Soporte",
     "madeBy": "Desarrollado por Parallext en Bogotá, Colombia",
-    "copyright": "© {year} Parallly. Todos los derechos reservados.",
+    "copyright": "© {year} Parallext, LLC. Todos los derechos reservados.",
     "madeWith": "Hecho con ❤️ en Latinoamérica",
     "seeHow": "Mira cómo funciona ↓",
     "providers": "Integraciones"

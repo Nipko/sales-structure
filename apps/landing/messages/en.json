@@ -63,7 +63,7 @@
     "footerMetaIntegration": "Channels connected through Meta APIs",
     "footerPaymentIntegration": "Subscriptions processed by Wompi in Colombia and Stripe outside Colombia",
     "footerMadeBy": "Built by Parallext in Bogotá, Colombia",
-    "footerCopyright": "© {year} Parallly. All rights reserved.",
+    "footerCopyright": "© {year} Parallext, LLC. All rights reserved.",
     "menuAriaLabel": "Menu",
     "skipToContent": "Skip to content",
     "languageAriaLabel": "Site language",
@@ -83,6 +83,31 @@
     "menuKnowledgeDesc": "The information behind your agent",
     "menuQuality": "Quality and control",
     "menuQualityDesc": "Test, review and improve service"
+  },
+  "aboutPage": {
+    "eyebrow": "About us",
+    "title": "The company behind Parallly",
+    "subtitle": "Parallly is a product of Parallext. Here is who builds it, where the company is registered and how to reach us.",
+    "companyTitle": "The company",
+    "companyBody": "{company} is a limited liability company registered in Wyoming, United States, in August 2026. The product is developed from Bogotá, Colombia.",
+    "facts": {
+      "legalName": "Legal name",
+      "registered": "Registration",
+      "registeredValue": "Wyoming, United States, August 2026",
+      "operations": "Operations",
+      "operationsValue": "Bogotá, Colombia",
+      "colombia": "In Colombia",
+      "colombiaValue": "Automation AI S.A.S (NIT 902032943-1) contracts and invoices Parallly as its distributor",
+      "contact": "Contact"
+    },
+    "founderTitle": "Who builds it",
+    "founderRole": "Founder of {company}",
+    "founderBody": "Parallext is a single-founder company. {name} leads the product and its development, and answers for support to the businesses that use Parallly.",
+    "productTitle": "What we do",
+    "productBody": "With Parallly a business serves and sells over WhatsApp, Instagram, Messenger, Telegram and a web chat, with AI agents that answer from the business's own information. When a conversation needs a person, it moves to the team inbox.",
+    "marketBody": "It is designed for businesses in Latin America and is offered in Spanish, English, Portuguese and French.",
+    "productCta": "See the product",
+    "supportCta": "Go to support"
   },
   "supportPage": {
     "eyebrow": "Guidance for your business",
@@ -819,7 +844,7 @@
     "contact": "Contact",
     "support": "Support",
     "madeBy": "Built by Parallext in Bogotá, Colombia",
-    "copyright": "© {year} Parallly. All rights reserved.",
+    "copyright": "© {year} Parallext, LLC. All rights reserved.",
     "madeWith": "Made with ❤️ in Latin America",
     "seeHow": "See how it works ↓",
     "providers": "Integrations"

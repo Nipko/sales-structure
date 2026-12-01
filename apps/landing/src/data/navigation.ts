@@ -68,6 +68,7 @@ export const FOOTER_SECTIONS = [
   {
     titleKey: "footerCompany",
     links: [
+      { labelKey: "footerAbout", href: "/nosotros" },
       { labelKey: "menuBusinessMissing", href: "/soluciones#adaptabilidad" },
       { labelKey: "footerSupport", href: "/support" },
       { labelKey: "footerContact", href: "mailto:it.executive@parallext.com" },

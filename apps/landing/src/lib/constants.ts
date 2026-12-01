@@ -6,6 +6,10 @@ export const DASHBOARD_SIGNUP_URL = "https://admin.parallly-chat.cloud/signup";
 export const SIGNUP_URL = `${SITE_URL}/signup`;
 export const LOGIN_URL = "https://admin.parallly-chat.cloud/login";
 export const CONTACT_EMAIL = "it.executive@parallext.com";
+// Shown on /nosotros. The legal entity and the person behind the product are
+// facts a reviewer or a customer checks, so they live in one place.
+export const COMPANY_LEGAL_NAME = "Parallext LLC";
+export const FOUNDER_NAME = "Nir Levin";
 export const ANDROID_PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=cloud.parallly.mobile";
 // "Talk to our AI now" — Parallly's own WhatsApp agent (dogfooding). Pre-filled greeting.
 export const WHATSAPP_URL = `https://wa.me/573134328491?text=${encodeURIComponent(

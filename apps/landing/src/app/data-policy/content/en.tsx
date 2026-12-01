@@ -78,7 +78,8 @@ export default function DataPolicyEn() {
             </p>
             <p>
               <strong className="text-text-primary">Product:</strong> Parallly
-              (parallly-chat.cloud)
+              (parallly-chat.cloud), owned by Parallext, LLC and distributed and invoiced
+              in Colombia by Automation AI S.A.S
             </p>
           </div>
           <p className="mt-4">

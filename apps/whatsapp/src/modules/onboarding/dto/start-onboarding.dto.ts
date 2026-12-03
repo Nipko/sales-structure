@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsEnum, IsOptional, IsBoolean } from 'class-validator';
+import { IsString, IsNotEmpty, IsEnum, IsOptional, IsBoolean, Matches } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { OnboardingMode } from '../../../common/enums/onboarding-status.enum';
 
@@ -46,4 +46,15 @@ export class StartOnboardingDto {
   @IsString()
   @IsOptional()
   businessId?: string;
+
+  /**
+   * The number's two-step verification PIN, typed by the owner in the panel
+   * for a new or migrated number (not for coexistence). Sent to Meta on
+   * `POST /{phone-number-id}/register` and NEVER stored, logged or audited.
+   */
+  @ApiPropertyOptional({ description: 'PIN de verificación en dos pasos (6 dígitos). No se guarda.' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'twoStepPin must be 6 digits' })
+  twoStepPin?: string;
 }

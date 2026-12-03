@@ -20,7 +20,7 @@ import {
 import { DisconnectChannelModal } from "@/components/ui/disconnect-channel-modal";
 import { HelpPanel } from "@/components/ui/help-panel";
 import { LoadFailureNotice } from "@/components/ui/load-failure";
-import { META_CONNECT_ERROR } from "@parallext/shared";
+import { META_CONNECT_ERROR, META_GRAPH_API_VERSION } from "@parallext/shared";
 import { ConnectFailureCard } from "../_components/ConnectFailureCard";
 import { ConnectTriage } from "../_components/ConnectTriage";
 import {
@@ -118,7 +118,7 @@ export default function MessengerSetupPage() {
                 appId: META_APP_ID,
                 cookie: true,
                 xfbml: false,
-                version: "v21.0",
+                version: META_GRAPH_API_VERSION,
             });
             setSdkLoaded(true);
         };

@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
-import { createHmac } from 'crypto';
 import { firstValueFrom } from 'rxjs';
 import { OnboardingErrorCode } from '../../common/enums/onboarding-error.enum';
 
@@ -304,32 +303,41 @@ export class MetaGraphService {
    * Obtiene los templates de una WABA
    */
   async getTemplatesForWaba(wabaId: string, accessToken: string): Promise<TemplateInfo[]> {
-    this.logger.log(`Fetching templates for WABA: ${wabaId}`);
-
     try {
-      const response = await firstValueFrom(
-        this.httpService.get(`${this.baseUrl}/${wabaId}/message_templates`, {
-          params: {
-            fields: 'id,name,language,category,status,components',
-            access_token: accessToken,
-            limit: 100,
-          },
-          timeout: this.config.get<number>('meta.discoveryTimeout'),
-        }),
-      );
-
-      return (response.data.data || []).map((t: any) => ({
-        id: t.id,
-        name: t.name,
-        language: t.language,
-        category: t.category,
-        status: t.status,
-        components: t.components || [],
-      }));
+      return await this.fetchTemplatesForWaba(wabaId, accessToken);
     } catch (error: any) {
       this.logger.warn(`Failed to fetch templates for WABA ${wabaId}: ${error.message}`);
       return []; // No es crítico, devolvemos vacío
     }
+  }
+
+  /**
+   * Same read as `getTemplatesForWaba`, but a failure THROWS instead of
+   * answering `[]` — the signup has to tell "no templates" from "could not
+   * read them" to report `template_sync_failed`.
+   */
+  async fetchTemplatesForWaba(wabaId: string, accessToken: string): Promise<TemplateInfo[]> {
+    this.logger.log(`Fetching templates for WABA: ${wabaId}`);
+
+    const response = await firstValueFrom(
+      this.httpService.get(`${this.baseUrl}/${wabaId}/message_templates`, {
+        params: {
+          fields: 'id,name,language,category,status,components',
+          access_token: accessToken,
+          limit: 100,
+        },
+        timeout: this.config.get<number>('meta.discoveryTimeout'),
+      }),
+    );
+
+    return (response.data.data || []).map((t: any) => ({
+      id: t.id,
+      name: t.name,
+      language: t.language,
+      category: t.category,
+      status: t.status,
+      components: t.components || [],
+    }));
   }
 
   /**
@@ -463,14 +471,24 @@ export class MetaGraphService {
 
   /**
    * Registers a phone number for WhatsApp Cloud API usage.
-   * Required for newly added numbers before they can send/receive messages.
-   * If no PIN is provided, a random 6-digit PIN is generated for two-step verification.
+   *
+   * `pin` is the number's two-step verification PIN: the current one when the
+   * number has it, the one it will have otherwise. It is the OWNER's, typed in
+   * the panel, and required: inventing one left the owner with a PIN nobody
+   * knew. Never logged. Not for coexistence numbers (already registered).
    */
-  async registerPhoneNumber(phoneNumberId: string, accessToken: string, pin?: string): Promise<boolean> {
-    const resolvedPin = pin || this.generateRandomPin();
+  async registerPhoneNumber(phoneNumberId: string, accessToken: string, pin: string): Promise<boolean> {
+    if (!/^\d{6}$/.test(String(pin ?? ''))) {
+      throw new MetaApiError(
+        OnboardingErrorCode.PHONE_REGISTRATION_FAILED,
+        'Falta el PIN de verificación en dos pasos del número (6 dígitos).',
+        'registerPhoneNumber called without a 6-digit PIN',
+        false,
+      );
+    }
     const timeout = this.config.get<number>('meta.webhookTimeout');
 
-    this.logger.log(`Registering phone number: ${phoneNumberId} (pin ${pin ? 'provided' : 'auto-generated'})`);
+    this.logger.log(`Registering phone number: ${phoneNumberId}`);
 
     return this.withRetry(async () => {
       try {
@@ -479,7 +497,7 @@ export class MetaGraphService {
             `${this.baseUrl}/${phoneNumberId}/register`,
             {
               messaging_product: 'whatsapp',
-              pin: resolvedPin,
+              pin,
             },
             {
               headers: {
@@ -569,98 +587,20 @@ export class MetaGraphService {
   }
 
   /**
-   * Generate a permanent System User Token for a WABA (Tech Partner flow).
+   * ── RETIRADO: `generateSystemUserToken` ─────────────────────────────────
    *
-   * As a Tech Partner, after getting the client's long-lived token, you should:
-   * 1. Create a System User in YOUR Business Manager (done once in Meta Business Settings)
-   * 2. Assign the client's WABA to your System User
-   * 3. Generate a permanent token for that System User scoped to the WABA
-   *
-   * This method handles step 2+3. The System User ID must be pre-configured
-   * in the environment as SYSTEM_USER_ID.
-   *
-   * Docs: https://developers.facebook.com/docs/marketing-api/system-users
+   * Asignaba la WABA del cliente al System User del PROVEEDOR y pedía
+   * `POST /{SYSTEM_USER_ID}/access_tokens` con el token del cliente. Meta
+   * documenta esa llamada en la Marketing API para los system users del propio
+   * negocio, no como camino de un Tech Provider hacia el token de un cliente:
+   * para eso está el intercambio del código de Embedded Signup, que devuelve el
+   * Business Integration System User del cliente (y el paso 5b del onboarding
+   * lee su vencimiento real con `debug_token`). Cuando fallaba —lo normal— solo
+   * quedaba un log; cuando funcionaba, acuñaba el token del system user del
+   * proveedor, justo el que el paso 5b se niega a guardar porque firma los
+   * mensajes del tenant a nombre del proveedor. Una credencial que vence se
+   * avisa ahora con `credential_not_permanent`.
    */
-  async generateSystemUserToken(
-    wabaId: string,
-    clientToken: string,
-  ): Promise<{ accessToken: string; tokenType: string } | null> {
-    const systemUserId = this.config.get<string>('meta.systemUserId');
-    const appId = this.config.get<string>('meta.appId');
-    const appSecret = this.config.get<string>('meta.appSecret');
-    const timeout = this.config.get<number>('meta.exchangeTimeout');
-
-    if (!systemUserId) {
-      this.logger.warn(
-        'SYSTEM_USER_ID not configured — skipping permanent token generation. ' +
-        'Using long-lived token instead (expires in ~60 days). ' +
-        'To get permanent tokens, create a System User in Meta Business Settings ' +
-        'and set SYSTEM_USER_ID in your environment.',
-      );
-      return null;
-    }
-
-    this.logger.log(`Generating System User Token for WABA ${wabaId}, System User ${systemUserId}`);
-
-    try {
-      // Step 1: Assign the WABA to the System User with full_control
-      this.logger.log(`Assigning WABA ${wabaId} to System User ${systemUserId}`);
-      await firstValueFrom(
-        this.httpService.post(
-          `${this.baseUrl}/${wabaId}/assigned_users`,
-          { user: systemUserId, tasks: ['MANAGE'] },
-          {
-            params: { access_token: clientToken },
-            timeout,
-          },
-        ),
-      ).catch((err: any) => {
-        // 368 = already assigned — that's fine
-        if (err?.response?.data?.error?.code !== 368) {
-          this.logger.warn(`WABA assignment warning: ${err?.response?.data?.error?.message || err.message}`);
-        }
-      });
-
-      // Step 2: Generate a token for the System User scoped to the app
-      this.logger.log(`Generating token for System User ${systemUserId}`);
-      const response = await firstValueFrom(
-        this.httpService.post(
-          `${this.baseUrl}/${systemUserId}/access_tokens`,
-          {
-            business_app: appId,
-            scope: 'whatsapp_business_management,whatsapp_business_messaging',
-            appsecret_proof: this.generateAppSecretProof(appSecret, clientToken),
-          },
-          {
-            params: { access_token: clientToken },
-            timeout,
-          },
-        ),
-      );
-
-      if (response.data?.access_token) {
-        this.logger.log('System User Token generated successfully (permanent)');
-        return {
-          accessToken: response.data.access_token,
-          tokenType: 'system_user',
-        };
-      }
-
-      this.logger.warn('System User Token generation returned no token — falling back to long-lived');
-      return null;
-    } catch (error: any) {
-      this.logger.warn(`System User Token generation failed (will use long-lived token): ${error.message}`);
-      return null;
-    }
-  }
-
-  /**
-   * Generate appsecret_proof for secure Graph API calls.
-   * Required by some endpoints when app-level security is enabled.
-   */
-  private generateAppSecretProof(appSecret: string, accessToken: string): string {
-    return createHmac('sha256', appSecret).update(accessToken).digest('hex');
-  }
 
   /**
    * Unsubscribe the app from a WABA — removes webhook subscriptions.
@@ -775,12 +715,5 @@ export class MetaGraphService {
       retryable,
       error,
     );
-  }
-
-  /**
-   * Generates a random 6-digit PIN for two-step verification during phone registration.
-   */
-  private generateRandomPin(): string {
-    return Math.floor(100000 + Math.random() * 900000).toString();
   }
 }

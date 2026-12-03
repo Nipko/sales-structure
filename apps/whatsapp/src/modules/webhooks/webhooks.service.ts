@@ -315,8 +315,14 @@ export class WebhooksService implements OnModuleDestroy {
   private async handleAccountUpdate(wabaId: string, value: any) {
     this.logger.log(`Account update for WABA ${wabaId}: ${JSON.stringify(value)}`);
 
+    // Meta names the WABA inside the value (`waba_info.waba_id`); the entry id
+    // of an `account_update` is not guaranteed to be the WABA (Meta's own
+    // sample shows the partner business id there). The entry id stays the
+    // fallback for events that carry no `waba_info`.
+    const infoWabaId = typeof value?.waba_info?.waba_id === 'string' ? value.waba_info.waba_id.trim() : '';
     await this.webhookQueue.add('account-update', {
-      wabaId,
+      wabaId: infoWabaId || wabaId,
+      entryId: wabaId,
       event: value?.event,
       payload: value,
       timestamp: new Date().toISOString(),

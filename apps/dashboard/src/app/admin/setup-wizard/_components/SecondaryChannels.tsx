@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { META_CONNECT_ERROR } from "@parallext/shared";
+import { META_CONNECT_ERROR, META_GRAPH_API_VERSION } from "@parallext/shared";
 import { api } from "@/lib/api";
 import { buildDemoLinkUrl } from "@/lib/widget-snippet";
 import type { SetupStatusDemoLink } from "@/lib/onboarding-guide";
@@ -207,7 +207,7 @@ export default function SecondaryChannels({
         // WhatsApp panel's fbAsyncInit.
         if (w.FB) { doLogin(); return; }
         w.fbAsyncInit = function () {
-            try { w.FB.init({ appId: META_APP_ID, cookie: true, xfbml: false, version: "v21.0" }); } catch { /* ya inicializado */ }
+            try { w.FB.init({ appId: META_APP_ID, cookie: true, xfbml: false, version: META_GRAPH_API_VERSION }); } catch { /* ya inicializado */ }
             doLogin();
         };
         if (!document.querySelector('script[src*="connect.facebook.net"]')) {

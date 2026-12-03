@@ -1,3 +1,4 @@
+import { metaGraphUrl } from '../../common/utils/meta-graph.util';
 import { Injectable, Logger } from '@nestjs/common';
 import { ChannelTokenService } from '../channels/channel-token.service';
 
@@ -59,7 +60,7 @@ export class MediaDownloadService {
         if (!creds.accessToken) throw new Error('WhatsApp access token not available');
 
         // Step 1: Resolve media ID to download URL
-        const metaRes = await fetch(`https://graph.facebook.com/v21.0/${mediaId}`, {
+        const metaRes = await fetch(`${metaGraphUrl()}/${mediaId}`, {
             headers: { Authorization: `Bearer ${creds.accessToken}` },
             signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
         });

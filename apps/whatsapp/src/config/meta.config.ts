@@ -1,4 +1,5 @@
 import { registerAs } from '@nestjs/config';
+import { resolveMetaGraphApiVersion } from '@parallext/shared';
 
 export default registerAs('meta', () => ({
   appId: process.env.META_APP_ID || '',
@@ -6,7 +7,8 @@ export default registerAs('meta', () => ({
   verifyToken: process.env.META_VERIFY_TOKEN || '',      // Token para verificar webhooks
   configId: process.env.META_CONFIG_ID || '',            // config_id del Facebook Login for Business
   systemUserId: process.env.SYSTEM_USER_ID || '',        // System User ID de tu Business Manager (para tokens permanentes)
-  graphVersion: process.env.META_GRAPH_VERSION || 'v21.0',
+  // One platform version (`META_GRAPH_API_VERSION` in @parallext/shared); the env var overrides it.
+  graphVersion: resolveMetaGraphApiVersion(process.env.META_GRAPH_VERSION),
   graphBaseUrl: 'https://graph.facebook.com',
   // Timeouts en ms
   exchangeTimeout: parseInt(process.env.META_EXCHANGE_TIMEOUT || '30000', 10),

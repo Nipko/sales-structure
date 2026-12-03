@@ -27,6 +27,13 @@ import {
 import { WhatsappSpendService } from '../billing/whatsapp-spend/whatsapp-spend.service';
 import { DISPATCH_PROVIDER_STATUSES } from '../channels/agent-dispatch-outbox';
 import { recordChannelConnected } from '../channels/bind-default-agent.util';
+import {
+  isWhatsappProviderDisconnectEvent,
+  WHATSAPP_PROVIDER_DISCONNECTED,
+  WHATSAPP_SIGNUP_COMPLETED,
+  type WhatsappProviderDisconnectedEvent,
+  type WhatsappSignupCompletedEvent,
+} from '../whatsapp/whatsapp-esu-events';
 
 /**
  * Internal endpoints — callable only by trusted internal microservices via
@@ -333,6 +340,72 @@ export class InternalController {
       this.logger.warn(`[ESU] Could not record the WhatsApp connection for tenant=${tenantId}: `
         + `${error?.message}`);
     }
+  }
+
+  /**
+   * Embedded Signup finished for one number: seed the starter templates of
+   * its WABA.
+   *
+   * The seed used to run only from `POST /channels/whatsapp/connect/complete`,
+   * which the dashboard never calls: every number connected through Embedded
+   * Signup was left without the approved templates reminders and follow-ups
+   * send. The work runs in `WhatsappEsuFollowupService` (it talks to Meta for
+   * a few seconds) and is idempotent, so the caller gets an answer at once.
+   */
+  @Post('whatsapp-signup-completed')
+  async whatsappSignupCompleted(
+    @Req() request: { user?: { isInternalService?: boolean } },
+    @Body() body: { tenantId: string; phoneNumberId?: string },
+  ) {
+    this.assertInternalService(request);
+    this.assertTenantId(body?.tenantId);
+    const phoneNumberId = typeof body?.phoneNumberId === 'string' ? body.phoneNumberId.trim() : '';
+    if (!/^\d{5,32}$/.test(phoneNumberId)) {
+      throw new BadRequestException('A valid phoneNumberId is required');
+    }
+    const event: WhatsappSignupCompletedEvent = { tenantId: body.tenantId, phoneNumberId };
+    this.events.emit(WHATSAPP_SIGNUP_COMPLETED, event);
+    return { accepted: true };
+  }
+
+  /**
+   * Meta disconnected a WABA on its side (`account_update`, e.g.
+   * PARTNER_REMOVED) and the `whatsapp` service already marked its numbers
+   * disconnected. The tenant's admins are told here.
+   *
+   * Only accounts that are really inactive for this tenant are reported: the
+   * caller's word is not enough to tell a business its number was cut.
+   */
+  @Post('whatsapp-provider-disconnected')
+  async whatsappProviderDisconnected(
+    @Req() request: { user?: { isInternalService?: boolean } },
+    @Body() body: { tenantId: string; wabaId?: string; phoneNumberIds?: unknown; event?: unknown; reason?: unknown },
+  ) {
+    this.assertInternalService(request);
+    this.assertTenantId(body?.tenantId);
+    if (!isWhatsappProviderDisconnectEvent(body?.event)) {
+      throw new BadRequestException('Unknown provider disconnect event');
+    }
+    const wabaId = typeof body?.wabaId === 'string' ? body.wabaId.trim() : '';
+    const requested = Array.isArray(body?.phoneNumberIds)
+      ? body.phoneNumberIds.filter((id): id is string => typeof id === 'string' && /^\d{5,32}$/.test(id.trim())).map(id => id.trim())
+      : [];
+    if (!wabaId || requested.length === 0) {
+      throw new BadRequestException('wabaId and phoneNumberIds are required');
+    }
+    const inactive = await this.prisma.channelAccount.findMany({
+      where: { tenantId: body.tenantId, channelType: 'whatsapp', accountId: { in: requested }, isActive: false },
+      select: { accountId: true },
+    });
+    const phoneNumberIds = inactive.map(account => account.accountId);
+    if (phoneNumberIds.length === 0) return { accepted: false };
+    const event: WhatsappProviderDisconnectedEvent = {
+      tenantId: body.tenantId, wabaId, phoneNumberIds, event: body.event,
+      reason: typeof body?.reason === 'string' && /^[A-Z_]{1,64}$/.test(body.reason) ? body.reason : null,
+    };
+    this.events.emit(WHATSAPP_PROVIDER_DISCONNECTED, event);
+    this.events.emit(AGENT_QUALITY_DEPENDENCIES_UPDATED, { tenantId: body.tenantId, source: 'channel_credential' });
+    return { accepted: true };
   }
 
   private assertInternalService(request: { user?: { isInternalService?: boolean } }): void {

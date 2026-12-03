@@ -26,6 +26,12 @@ export const WHATSAPP_SIGNUP_WARNING_CODES = [
     'phone_registration_deferred',
     /** Templates could not be fetched: a reply inside the 24-hour window still goes out. */
     'template_sync_failed',
+    /**
+     * The credential Meta handed over expires (`debug_token` reported an
+     * expiry): replies go out today, and the number must be reconnected before
+     * it lapses. Before this code the expiring token was stored in silence.
+     */
+    'credential_not_permanent',
 ] as const;
 
 export type WhatsAppSignupWarningCode = typeof WHATSAPP_SIGNUP_WARNING_CODES[number];

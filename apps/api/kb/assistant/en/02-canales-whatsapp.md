@@ -29,7 +29,7 @@ WhatsApp is Parallly's main channel: once connected, your AI agent starts receiv
    - **I don't have it at hand right now** — it gets noted and we remind you on **Home**.
 
    The first answer is the coexistence route, covered in full in the next section. The last two do not open a Meta window yet: meanwhile your agent keeps answering on your agent's link.
-4. When you answer, you see how long it takes **you** to finish that route, and, when the answer opens a route, its summary: the essentials first, with the full detail under **"See more details"**. The warnings that matter — the 24-hour window to authorize history, the two-step PIN before migrating — stay visible at all times, never hidden there. Click **Connect with Facebook** to open the Meta window.
+4. When you answer, you see how long it takes **you** to finish that route, and, when the answer opens a route, its summary: the essentials first, with the full detail under **"See more details"**. The warnings that matter — the 24-hour window to authorize history, the two-step PIN before migrating — stay visible at all times, never hidden there. If you connect a new number or migrate one, enter the **two-step verification PIN** (6 digits) before the button: the one your number already has, or a new one you choose and keep, because Meta asks for it to register the number and you will need it if you ever migrate. Parallly does not store it. Coexistence does not ask for it. Click **Connect with Facebook** to open the Meta window.
 5. While the window is open, on-screen text tells you what to do there; if you get stuck or change your mind, the **Cancel and go back** link returns you to this screen without losing what you already answered.
 6. Log in with your Facebook account and select (or create) your Meta Business portfolio.
 7. Select or add your WhatsApp Business account and phone number.
@@ -106,7 +106,7 @@ Requirements: an up-to-date WhatsApp Business app (version 2.24.17 or higher), a
 
 **Coexistence mode limitations:**
 
-- You must **open the WhatsApp Business app at least every 14 days** to keep the connection active.
+- You must **open the WhatsApp Business app at least every 14 days** to keep the connection active. Otherwise Meta disconnects the number (it also does if you disconnect it from the app): we tell you by email and in **Channels → WhatsApp** with the reason, and to get it back you open the app and reconnect the number.
 - Linked devices (WhatsApp Web/Desktop) get disconnected on activation; you can reconnect them afterward.
 - The app's broadcast lists become read-only.
 - Sending speed is somewhat lower (~20 messages per second), plenty for the vast majority of businesses.

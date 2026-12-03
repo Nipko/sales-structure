@@ -1,3 +1,4 @@
+import { metaGraphVersion } from '../../../common/utils/meta-graph.util';
 import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TenantsService } from '../../tenants/tenants.service';
@@ -10,7 +11,7 @@ import {
     SEED_TEMPLATE_NAMES,
 } from '../seed-templates.config';
 
-const META_GRAPH_VERSION = 'v21.0';
+const META_GRAPH_VERSION = metaGraphVersion();
 
 @Injectable()
 export class WhatsappTemplateService {
@@ -139,6 +140,20 @@ export class WhatsappTemplateService {
     }
 
     /**
+     * Seed the catalogue of the WABA behind ONE number — the one Embedded
+     * Signup just connected (`POST /internal/whatsapp-signup-completed`).
+     *
+     * `seedTemplates` is the tenant-wide entry of the manual connect path; the
+     * signup names the number it connected, so only that WABA is touched.
+     * Idempotent: the channel flag and the catalogue check above both stop a
+     * second submission.
+     */
+    async seedTemplatesForPhoneNumber(tenantId: string, phoneNumberId: string): Promise<{ submitted: number; skipped: boolean }> {
+        const schemaName = await this.tenantsService.getSchemaName(tenantId);
+        return this.seedTemplatesForNumber(tenantId, schemaName, phoneNumberId);
+    }
+
+    /**
      * The numbers of a tenant that can actually send, oldest first.
      *
      * A row with no `phone_number_id` is an onboarding that Meta has not
@@ -230,7 +245,32 @@ export class WhatsappTemplateService {
             where: { id: tenantId },
             select: { language: true },
         });
-        const payloads = buildSeedTemplatePayloads(tenant?.language || 'es-CO');
+        const allPayloads = buildSeedTemplatePayloads(tenant?.language || 'es-CO');
+
+        // Already in this WABA's catalogue (the signup syncs Meta's templates
+        // into `whatsapp_templates` before it asks for the seed). A number
+        // reconnected through Embedded Signup gets a fresh channel row with
+        // `seeds_submitted = false`, and re-submitting a name Meta already
+        // holds only earns a duplicate-name rejection.
+        const existing = wabaId ? await this.prisma.executeInTenantSchema<any[]>(
+            schemaName,
+            `SELECT t.name, t.language
+               FROM whatsapp_templates t
+               JOIN whatsapp_channels c ON c.id = t.channel_id
+              WHERE c.meta_waba_id = $1`,
+            [wabaId],
+        ) : [];
+        const held = new Set((existing || []).map((row: any) => `${row?.name}|${row?.language}`));
+        const payloads = allPayloads.filter(p => !held.has(`${p.name}|${p.language}`));
+        if (payloads.length === 0) {
+            await this.prisma.executeInTenantSchema(
+                schemaName,
+                `UPDATE whatsapp_channels SET seeds_submitted = true, seeds_submitted_at = NOW() WHERE id = $1::uuid`,
+                [channelId],
+            );
+            this.logger.log(`[seedTemplates] WABA ${wabaId} already holds every seed template; channel ${channelId} marked seeded`);
+            return { submitted: 0, skipped: true };
+        }
 
         this.logger.log(`[seedTemplates] Submitting ${payloads.length} templates for tenant ${tenantId} in ${payloads[0].language}`);
 

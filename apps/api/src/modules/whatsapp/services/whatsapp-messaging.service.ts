@@ -1,3 +1,4 @@
+import { metaGraphVersion } from '../../../common/utils/meta-graph.util';
 import {
   Injectable, Logger, BadRequestException, Optional, ServiceUnavailableException,
 } from '@nestjs/common';
@@ -21,7 +22,7 @@ import {
 } from '../../channels/provider-error-classification';
 import { IncidentService } from '../../health/incident.service';
 
-const META_GRAPH_VERSION = 'v21.0';
+const META_GRAPH_VERSION = metaGraphVersion();
 
 /**
  * What the money gate needs that a phone number and a payload cannot supply.

@@ -1,3 +1,4 @@
+import { metaGraphUrl } from '../../../common/utils/meta-graph.util';
 import { bindDefaultAgentToChannel } from '../../channels/bind-default-agent.util';
 import { readFundingFromGraph } from '../../channels/whatsapp-funding-readiness';
 import {
@@ -36,7 +37,7 @@ import {
   classifyCoverageProbe, disconnectedCoveragePhoneIds, liveCoverageWabaIds, type CoverageProbeResult,
 } from './whatsapp-live-coverage';
 
-const META_GRAPH = 'https://graph.facebook.com/v21.0';
+const META_GRAPH = metaGraphUrl();
 
 /** One `channel_accounts` row as the time zone authority reads it. */
 function numberZoneOf(account: { accountId: string; wabaTimezone: string | null; metadata: unknown }):

@@ -12,6 +12,7 @@ import { InboundQueueModule } from '../inbound/inbound-queue.module';
 import { ChannelsModule } from '../channels/channels.module';
 import { TenantsModule } from '../tenants/tenants.module';
 import { WhatsappCryptoService } from './services/whatsapp-crypto.service';
+import { WhatsappEsuFollowupService } from './services/whatsapp-esu-followup.service';
 import { WhatsappSpendModule } from '../billing/whatsapp-spend/whatsapp-spend.module';
 
 @Module({
@@ -34,6 +35,9 @@ import { WhatsappSpendModule } from '../billing/whatsapp-spend/whatsapp-spend.mo
     WhatsappTemplateService,
     WhatsappTemplatePollService,
     WhatsappMessagingService,
+    // Seeds starter templates and tells the owner about a Meta-side disconnect
+    // (events raised by the internal endpoints the `whatsapp` service calls).
+    WhatsappEsuFollowupService,
   ],
   exports: [
     WhatsappCryptoService,

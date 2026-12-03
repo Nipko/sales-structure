@@ -1,3 +1,5 @@
+import { providerDisconnectedNumbers, type ProviderDisconnectedNumber } from '../whatsapp/whatsapp-provider-disconnects';
+import { metaGraphVersion } from '../../common/utils/meta-graph.util';
 import { Controller, Get, Post, Delete, Body, Param, Req, Logger, UseGuards, BadRequestException, ForbiddenException, GoneException, ServiceUnavailableException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
@@ -378,6 +380,22 @@ export class ChannelManagementController {
             signupWarningsAt: signupWarnings === null ? null : signupWarnings.get(accountId)?.recordedAt ?? null,
         });
 
+        // WhatsApp numbers Meta disconnected on its side (account_update):
+        // inactive, so absent from `accounts`, and the panel must say why.
+        let providerDisconnected: ProviderDisconnectedNumber[] | undefined;
+        if (channelType === 'whatsapp') {
+            try {
+                const inactive = await this.prisma.channelAccount.findMany({
+                    where: { tenantId, channelType, isActive: false },
+                    select: { accountId: true, displayName: true, isActive: true, metadata: true },
+                });
+                providerDisconnected = providerDisconnectedNumbers(inactive);
+            } catch (error: any) {
+                this.logger.warn(`Provider disconnects not readable for tenant ${tenantId}: ${error?.message}`);
+                providerDisconnected = [];
+            }
+        }
+
         // Get token expiration for Instagram
         let tokenExpiresAt: Date | null = null;
         if (channelType === 'instagram' && accounts.length > 0) {
@@ -404,6 +422,7 @@ export class ChannelManagementController {
                     metadata: a.metadata,
                     ...withSignupWarnings(a.accountId),
                 })),
+                ...(providerDisconnected === undefined ? {} : { providerDisconnected }),
                 tokenExpiresAt,
             },
         };
@@ -739,7 +758,7 @@ export class ChannelManagementController {
         // a window that was cancelled, and reopening it IS the next step.
         if (!userAccessToken) throw this.metaConnectFailure('messenger', META_CONNECT_ERROR.WINDOW_CANCELLED);
 
-        const graphVersion = this.configService.get<string>('META_GRAPH_VERSION', 'v21.0');
+        const graphVersion = metaGraphVersion();
 
         // Step 1: Exchange short-lived user token for long-lived user token
         // This ensures page tokens derived from it are also long-lived (non-expiring)
@@ -1076,7 +1095,7 @@ export class ChannelManagementController {
             if (accounts.length === 0) {
                 providerError = 'No active Messenger pages';
             } else {
-                const graphVersion = this.configService.get<string>('META_GRAPH_VERSION', 'v21.0');
+                const graphVersion = metaGraphVersion();
                 let okCount = 0;
                 let expiredCount = 0;
                 const errors: string[] = [];
@@ -1161,7 +1180,7 @@ export class ChannelManagementController {
         // window again is exactly what is left to do.
         if (!code) throw this.metaConnectFailure('instagram', META_CONNECT_ERROR.WINDOW_CANCELLED);
 
-        const graphVersion = this.configService.get<string>('META_GRAPH_VERSION', 'v21.0');
+        const graphVersion = metaGraphVersion();
 
         // Step 1: Exchange code for short-lived token
         const shortRes = await fetch('https://api.instagram.com/oauth/access_token', {
@@ -1785,7 +1804,7 @@ export class ChannelManagementController {
      * same for every account). Never throws.
      */
     private async unsubscribeAccountFromProvider(channelType: string, accountId: string, accessToken: string): Promise<void> {
-        const graphVersion = this.configService.get<string>('META_GRAPH_VERSION', 'v21.0');
+        const graphVersion = metaGraphVersion();
         try {
             if (channelType === 'telegram') {
                 await fetch(`https://api.telegram.org/bot${accessToken}/deleteWebhook?drop_pending_updates=true`, { method: 'POST' });

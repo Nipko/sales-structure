@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { AlertTriangle, ArrowRight, Monitor, RotateCw } from "lucide-react";
 import { guidedTourAnchorId } from "@/lib/guided-tours";
+import { META_GRAPH_API_VERSION } from "@parallext/shared";
+import { isValidTwoStepPin } from "./two-step-pin";
 import {
   EMBEDDED_SIGNUP_FINISH_EVENTS,
   EmbeddedSignupSessionData,
@@ -109,6 +111,7 @@ export const KNOWN_WHATSAPP_WARNINGS = [
   "webhook_subscription_failed",
   "phone_registration_deferred",
   "template_sync_failed",
+  "credential_not_permanent",
 ] as const;
 
 export function isKnownWhatsAppWarning(value: string): boolean {
@@ -129,6 +132,14 @@ export default function WhatsAppEmbeddedSignup({ tenantId, mode = "standard", on
   const [failure, setFailure] = useState<ConnectFailure | null>(null);
   const [checkingExisting, setCheckingExisting] = useState(false);
   const [isNarrow, setIsNarrow] = useState(false);
+  // The number's two-step verification PIN, for a new or migrated number.
+  // Meta registers the number with it; the owner keeps it, Parallly does not
+  // (it is sent once with the connection request and never stored). A ref as
+  // well, because the Meta callback is created before the person types it.
+  const needsPin = mode !== "coexistence";
+  const [twoStepPin, setTwoStepPin] = useState("");
+  const twoStepPinRef = useRef("");
+  const pinReady = !needsPin || isValidTwoStepPin(twoStepPin);
   // Fase numérica para el stepper visual (progreso del Embedded Signup).
   const [phase, setPhase] = useState<"" | "exchanging" | "registering" | "done">("");
   // onSuccess suele desmontar este componente (el padre pasa al estado "conectado").
@@ -298,7 +309,7 @@ export default function WhatsAppEmbeddedSignup({ tenantId, mode = "standard", on
           appId: META_APP_ID,
           autoLogAppEvents: true,
           xfbml: true,
-          version: "v25.0",
+          version: META_GRAPH_API_VERSION,
         });
         if (active) setSdkLoaded(true);
       } catch (error) {
@@ -438,6 +449,9 @@ export default function WhatsAppEmbeddedSignup({ tenantId, mode = "standard", on
             phoneNumberId: sessionPhoneNumberId,
             wabaId: sessionWabaId,
             businessId: sessionBusinessId,
+            ...(mode !== "coexistence" && isValidTwoStepPin(twoStepPinRef.current)
+              ? { twoStepPin: twoStepPinRef.current }
+              : {}),
           };
           const res = await fetch(`${WA_SERVICE_URL}/onboarding/start`, {
             method: "POST",
@@ -518,6 +532,7 @@ export default function WhatsAppEmbeddedSignup({ tenantId, mode = "standard", on
 
   // ---- Launch Embedded Signup (Popup mode via SDK) ----
   const launchSignup = () => {
+    if (!pinReady) return;
     const FB = (window as any).FB;
     if (!FB) {
       reportFailure({ key: "sdkNotLoaded", retryable: true }, t("facebookSdkNotLoaded"));
@@ -586,15 +601,46 @@ export default function WhatsAppEmbeddedSignup({ tenantId, mode = "standard", on
         </div>
       )}
 
+      {needsPin && (
+        <div className="mb-3 rounded-lg border border-[var(--border)] p-3">
+          <label htmlFor="wa-two-step-pin" className="block text-[13px] font-semibold text-foreground">
+            {t("twoStepPin.label")}
+          </label>
+          <p id="wa-two-step-pin-help" className="mt-1 text-[12px] leading-relaxed text-[var(--text-secondary)]">
+            {t("twoStepPin.help")}
+          </p>
+          <input
+            id="wa-two-step-pin"
+            type="password"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={6}
+            value={twoStepPin}
+            disabled={busy}
+            aria-describedby="wa-two-step-pin-help"
+            aria-invalid={twoStepPin.length > 0 && !isValidTwoStepPin(twoStepPin)}
+            onChange={(event) => {
+              const digits = event.target.value.replace(/\D/g, "").slice(0, 6);
+              setTwoStepPin(digits);
+              twoStepPinRef.current = digits;
+            }}
+            className="mt-2 w-40 rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-[15px] tracking-[0.3em] text-foreground"
+          />
+          {twoStepPin.length > 0 && !isValidTwoStepPin(twoStepPin) && (
+            <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">{t("twoStepPin.invalid")}</p>
+          )}
+        </div>
+      )}
+
       <button
         id={guidedTourAnchorId("whatsapp-connect")}
         onClick={launchSignup}
-        disabled={!sdkLoaded || busy}
+        disabled={!sdkLoaded || busy || !pinReady}
         className={`w-full py-3.5 px-6 rounded-xl border-none text-white font-bold text-[15px] flex items-center justify-center gap-3 shadow-[0_4px_14px_rgba(24,119,242,0.3)] transition-all ${
           processing
             ? "bg-gradient-to-br from-[#1565c0] to-[#1877F2]"
             : "bg-gradient-to-br from-[#1877F2] to-[#42a5f5]"
-        } ${!sdkLoaded ? "opacity-50 cursor-not-allowed" : sdkLoaded && !busy ? "cursor-pointer hover:shadow-[0_6px_20px_rgba(24,119,242,0.4)]" : "cursor-not-allowed"}`}
+        } ${!sdkLoaded || !pinReady ? "opacity-50 cursor-not-allowed" : sdkLoaded && !busy ? "cursor-pointer hover:shadow-[0_6px_20px_rgba(24,119,242,0.4)]" : "cursor-not-allowed"}`}
       >
         {/* Facebook "f" logo */}
         <svg width="20" height="20" viewBox="0 0 24 24" fill="white">

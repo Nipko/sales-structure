@@ -77,7 +77,6 @@ describe('Onboarding failure surface', () => {
       getBusinessAccountsForToken: jest.fn().mockResolvedValue([]),
       getPhoneNumbersForWaba: jest.fn().mockResolvedValue([phone]),
       registerPhoneNumber: jest.fn().mockResolvedValue(true),
-      generateSystemUserToken: jest.fn().mockResolvedValue(null),
       subscribeAppToWaba: jest.fn().mockResolvedValue(true),
       getBusinessVerificationStatus: jest.fn().mockResolvedValue('verified'),
     };
@@ -94,7 +93,8 @@ describe('Onboarding failure surface', () => {
     jest.spyOn(service as any, 'storeEncryptedCredential').mockResolvedValue(undefined);
     jest.spyOn(service as any, 'persistWhatsAppChannel').mockResolvedValue(undefined);
     jest.spyOn(service as any, 'registerChannelAccount').mockResolvedValue(undefined);
-    jest.spyOn(service as any, 'syncTemplatesInBackground').mockImplementation(() => undefined);
+    jest.spyOn(service as any, 'syncTemplatesForSignup').mockResolvedValue(true);
+    jest.spyOn(service as any, 'requestStarterTemplates').mockResolvedValue(undefined);
     jest.spyOn(service as any, 'notifyAgentQualityChannelUpdated').mockResolvedValue(undefined);
 
     const dto = {

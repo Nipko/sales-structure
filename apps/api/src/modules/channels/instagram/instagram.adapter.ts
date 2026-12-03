@@ -1,3 +1,4 @@
+import { instagramGraphUrl } from '../../../common/utils/meta-graph.util';
 import { Injectable, Logger } from '@nestjs/common';
 import { toPlainText } from '../../../common/utils/channel-text-format.util';
 import { ConfigService } from '@nestjs/config';
@@ -17,13 +18,13 @@ import {
  * linked to a Facebook Page with the Messaging permission.
  * 
  * Webhook events: instagram → messaging → message
- * API: https://graph.facebook.com/v21.0/{ig-user-id}/messages
+ * API: https://graph.facebook.com/<version>/{ig-user-id}/messages
  */
 @Injectable()
 export class InstagramAdapter implements IChannelAdapter, StrictDispatchTransport {
     readonly channelType: ChannelType = 'instagram';
     private readonly logger = new Logger(InstagramAdapter.name);
-    private readonly apiUrl = 'https://graph.instagram.com/v21.0';
+    private readonly apiUrl = instagramGraphUrl();
 
     constructor(private configService: ConfigService) { }
 

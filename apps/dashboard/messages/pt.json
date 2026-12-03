@@ -4108,6 +4108,24 @@
         "title": "O que esta opção envolve",
         "more": "Ver mais detalhes"
       },
+      "twoStepPin": {
+        "label": "PIN de verificação em duas etapas (6 dígitos)",
+        "help": "Se o seu número já tem um PIN de verificação em duas etapas, digite-o. Se não, escolha um novo e guarde-o: a Meta pede esse PIN para registrar o número e você vai precisar dele se um dia migrar ou registrar o número novamente. A Parallly não o guarda.",
+        "invalid": "O PIN precisa ter exatamente 6 dígitos."
+      },
+      "providerDisconnected": {
+        "title": "A Meta desconectou um número de WhatsApp",
+        "numberOn": "{number} — desde {date}",
+        "action": "Seu agente não recebe nem responde mensagens nesse número. Para recuperá-lo, abra o app WhatsApp Business no celular e conecte o número novamente aqui.",
+        "reasons": {
+          "PRIMARY_INACTIVITY": "O app WhatsApp Business não foi aberto no celular por cerca de 14 dias. Na coexistência, a Meta exige abri-lo pelo menos uma vez a cada 14 dias.",
+          "ACCOUNT_DISCONNECTED": "A Parallly foi desconectada pelo app WhatsApp Business.",
+          "PARTNER_REMOVED": "O acesso da Parallly à sua conta do WhatsApp Business foi removido na Meta.",
+          "PARTNER_APP_UNINSTALLED": "As permissões da Parallly na sua conta do WhatsApp Business foram revogadas na Meta.",
+          "ACCOUNT_DELETED": "A conta do WhatsApp Business foi excluída na Meta.",
+          "generic": "A Meta encerrou a conexão do lado dela."
+        }
+      },
       "warnings": {
         "title": "Conectado, com algumas pendências",
         "subtitle": "Seu número foi conectado, mas a Meta deixou estes pontos em aberto:",
@@ -4115,7 +4133,8 @@
           "business_not_verified": "Sua empresa ainda não está verificada na Meta. Você consegue responder, mas com limite diário de conversas até completar a verificação no Meta Business.",
           "webhook_subscription_failed": "Não conseguimos confirmar a assinatura das mensagens recebidas. Envie uma mensagem para você mesmo: se o agente não responder, fale conosco e resolvemos.",
           "phone_registration_deferred": "O registro do número ficou pendente do lado da Meta. Enquanto não for concluído, nenhuma mensagem sai dele, e não se resolve sozinho: escreva para o suporte e nós o concluímos com você.",
-          "template_sync_failed": "Não conseguimos trazer os seus modelos de mensagem. Você pode sincronizá-los de novo em Modelos."
+          "template_sync_failed": "Não conseguimos trazer os seus modelos de mensagem. Você pode sincronizá-los de novo em Modelos.",
+          "credential_not_permanent": "A Meta nos deu uma autorização que expira (não permanente). Seu agente responde normalmente, mas você precisará conectar o número novamente antes que ela expire; avisaremos aqui e em Canais quando a data se aproximar."
         },
         "recordedOn": "A Meta informou isso ao conectar este número, em {date}."
       },

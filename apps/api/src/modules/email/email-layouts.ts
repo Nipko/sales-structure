@@ -520,3 +520,31 @@ export function paymentSucceededEmail(firstName: string, planName: string, amoun
       ${actionButton(emsg(lang, 'paymentOk.cta'), `${DASHBOARD_URL}/admin`)}
     `, undefined, lang);
 }
+
+function escapeEmailText(value: string): string {
+    return value.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] as string));
+}
+
+/**
+ * Meta disconnected one or more WhatsApp numbers of the tenant on its side
+ * (`account_update`, e.g. PARTNER_REMOVED). `event` picks the explanation;
+ * an event without its own copy falls back to the generic one.
+ */
+export function whatsappProviderDisconnectedEmail(firstName: string, numbers: string[], event: string, lang: string = 'es'): string {
+    const reasonKey = `waDisconnected.reason.${event}`;
+    const reason = emsg(lang, reasonKey);
+    return emailLayout(`
+      <div style="text-align:center;margin-bottom:16px;">
+        <div style="display:inline-block;width:48px;height:48px;background-color:#fee2e2;border-radius:50%;line-height:48px;font-size:22px;">&#128245;</div>
+      </div>
+      <h1 style="margin:0 0 8px;font-size:20px;color:#111;text-align:center;">${emsg(lang, 'waDisconnected.title')}</h1>
+      <p style="margin:0 0 20px;font-size:15px;color:#555;text-align:center;">
+        ${emsg(lang, 'waDisconnected.body', { name: escapeEmailText(firstName), numbers: escapeEmailText(numbers.join(', ')) })}
+      </p>
+      <p style="margin:0 0 20px;font-size:14px;color:#666;text-align:center;">
+        ${reason === reasonKey ? emsg(lang, 'waDisconnected.reason.generic') : reason}
+      </p>
+      ${actionButton(emsg(lang, 'waDisconnected.cta'), `${DASHBOARD_URL}/admin/channels/whatsapp`)}
+      ${tipBox(emsg(lang, 'waDisconnected.tip'))}
+    `, undefined, lang);
+}

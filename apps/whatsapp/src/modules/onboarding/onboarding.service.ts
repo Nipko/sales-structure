@@ -329,6 +329,26 @@ export type WhatsappOnboardingWarningCode = WhatsAppSignupWarningCode;
 // Meta's error code is kept as evidence (logs, audit) and says only WHICH kind
 // of failure it was. Nothing re-registers the number afterwards, so even a
 // "try later" code leaves it unregistered until somebody acts.
+//
+// ── COEXISTENCE IS NEVER REGISTERED ──────────────────────────────────────────
+//
+// A WhatsApp Business app number onboarded for coexistence is already
+// registered; Meta's coexistence onboarding ("Onboarding WhatsApp Business app
+// users") says to skip the registration step. Step 8 used to register it
+// anyway, with a random PIN, which at best did nothing and at worst set a
+// two-step PIN on the owner's own number. It is now `not_required`.
+//
+// ── THE TWO-STEP PIN COMES FROM THE OWNER, AND IS NEVER KEPT ─────────────────
+//
+// `POST /{phone-number-id}/register` takes a 6-digit PIN: the number's current
+// two-step verification PIN when it has one (a migrated number), the PIN it
+// will have otherwise. Step 8 used to invent a random one and keep it nowhere,
+// so the owner was left with a PIN nobody knew — the one thing a later
+// migration or re-registration asks for. The owner now types it in the panel
+// before opening Meta (`StartOnboardingDto.twoStepPin`); it travels in that
+// one request, goes to Meta, and is not stored, logged or audited. Without it
+// the number is not registered by us: Meta's reading decides, as above. See
+// docs/domain/coexistence-manual.md for why asking beats storing it encrypted.
 
 /**
  * Graph codes Meta's reference answers with "wait, then try again" on
@@ -378,6 +398,11 @@ export function metaGraphErrorFacts(error: unknown): MetaGraphErrorFacts | null 
 
 export type PhoneRegistrationOutcome =
   | { kind: 'registered' }
+  /**
+   * Coexistence: a WhatsApp Business app number is already registered, and
+   * Meta's coexistence onboarding says to skip registration. Nothing is sent.
+   */
+  | { kind: 'not_required' }
   | { kind: 'already_registered'; phoneStatus: string; graph: MetaGraphErrorFacts | null }
   | {
     kind: 'not_registered';
@@ -529,7 +554,7 @@ export class OnboardingService {
     userId: string,
     longLivedToken: string,
     longLivedExpiresIn: number,
-    dto: Pick<StartOnboardingDto, 'businessId' | 'phoneNumberId' | 'wabaId' | 'mode'>,
+    dto: Pick<StartOnboardingDto, 'businessId' | 'phoneNumberId' | 'wabaId' | 'mode' | 'twoStepPin'>,
   ) {
     try {
       // ---- 5. Debug/validate token ----
@@ -683,6 +708,7 @@ export class OnboardingService {
       this.logger.log(`[Onboarding][${onboardingId}] Step 8: Registering phone number ${primaryPhone.id} with Meta`);
       const phoneRegistration = await this.registerPhoneForCloudApi(
         onboardingId, primaryPhone, wabaId, longLivedToken,
+        { mode: dto.mode, twoStepPin: dto.twoStepPin },
       );
 
       await this.prisma.whatsappOnboarding.update({
@@ -709,23 +735,22 @@ export class OnboardingService {
       await this.assertChannelAccountQuotaViaApi(tenantId, 'whatsapp', primaryPhone.id);
 
       // ---- 9. Resolve a credential that covers ALL connected WABAs ----
+      //
+      // The credential IS the Embedded Signup token. Meta documents the code
+      // exchange of Embedded Signup as returning the client's Business
+      // Integration System User token, and step 5b reads its real expiry from
+      // `debug_token` (0 = never expires). The old step 11a also tried
+      // `POST /{SYSTEM_USER_ID}/access_tokens` with the client's token — a
+      // Marketing API call for the provider's OWN system users, not a Tech
+      // Provider path to a client token. When it failed (the usual case) the
+      // failure was only logged; when it worked it minted the provider's own
+      // system-user token, the one step 5b refuses to store because it signs
+      // the tenant's messages as the provider. Retired. What is left to say —
+      // a credential that expires — is the `credential_not_permanent` warning.
       let finalToken = longLivedToken;
       // 0 when step 5b established that the Embedded Signup token itself never
       // expires; the long-lived window otherwise.
       let finalExpiresIn = esuTokenExpiresIn;
-      try {
-        this.logger.log(`[Onboarding][${onboardingId}] Step 11a: Attempting System User Token generation for WABA=${wabaId}`);
-        const systemUserResult = await this.metaGraph.generateSystemUserToken(wabaId, longLivedToken);
-        if (systemUserResult) {
-          finalToken = systemUserResult.accessToken;
-          finalExpiresIn = 0; // permanent — no expiry
-          this.logger.log(`[Onboarding][${onboardingId}] System User Token generated — permanent, no expiry`);
-        } else {
-          this.logger.log(`[Onboarding][${onboardingId}] System User Token not available — using the Embedded Signup token (expiresIn=${esuTokenExpiresIn}s)`);
-        }
-      } catch (sysUserError: any) {
-        this.logger.warn(`[Onboarding][${onboardingId}] System User Token failed (non-blocking): ${sysUserError.message}`);
-      }
 
       const usableCredential = await this.resolveCredentialForCoverage(
         tenantId,
@@ -856,9 +881,9 @@ export class OnboardingService {
         );
       }
 
-      // ---- 14. Sync templates en background (no bloquea) ----
-      this.logger.log(`[Onboarding][${onboardingId}] Step 14: Starting background template sync for WABA=${wabaId}`);
-      this.syncTemplatesInBackground(tenantId, wabaId, finalToken, onboardingId);
+      // ---- 14. Sync templates (awaited: its failure is a warning) ----
+      this.logger.log(`[Onboarding][${onboardingId}] Step 14: Syncing templates for WABA=${wabaId}`);
+      const templatesSynced = await this.syncTemplatesForSignup(tenantId, wabaId, finalToken, onboardingId);
 
       // ---- 15. Marcar completado ----
       const warnings: string[] = [];
@@ -875,6 +900,17 @@ export class OnboardingService {
       if (!businessVerified && verificationWarning) {
         warnings.push(verificationWarning);
         warningCodes.push('business_not_verified');
+      }
+      if (!templatesSynced) {
+        warnings.push('No se pudieron traer las plantillas de Meta — se pueden sincronizar de nuevo desde Plantillas');
+        warningCodes.push('template_sync_failed');
+      }
+      if (finalExpiresIn > 0) {
+        // Meta handed over a credential that expires (step 5b read it from
+        // `debug_token`). It used to be stored with nothing on screen, and the
+        // number went silent ~60 days later.
+        warnings.push(`La autorización de Meta vence en ${Math.round(finalExpiresIn / 86400)} días — habrá que volver a conectar antes`);
+        warningCodes.push('credential_not_permanent');
       }
 
       const finalStatus = warnings.length > 0
@@ -925,9 +961,9 @@ export class OnboardingService {
           // Ids, statuses and Meta's code — never the token.
           phoneRegistration: {
             outcome: phoneRegistration.kind,
-            phoneStatus: phoneRegistration.kind === 'registered' ? null : phoneRegistration.phoneStatus,
-            graphCode: phoneRegistration.kind === 'registered' ? null : phoneRegistration.graph?.code ?? null,
-            graphSubcode: phoneRegistration.kind === 'registered' ? null : phoneRegistration.graph?.subcode ?? null,
+            phoneStatus: 'phoneStatus' in phoneRegistration ? phoneRegistration.phoneStatus : null,
+            graphCode: 'graph' in phoneRegistration ? phoneRegistration.graph?.code ?? null : null,
+            graphSubcode: 'graph' in phoneRegistration ? phoneRegistration.graph?.subcode ?? null : null,
           },
           warnings,
         },
@@ -936,6 +972,10 @@ export class OnboardingService {
       // Agent Quality lives in the API process. Notify it only after routing,
       // credentials and the onboarding terminal state are durably committed.
       await this.notifyAgentQualityChannelUpdated(tenantId, primaryPhone.id);
+      // Starter templates, after the catalogue sync of step 14 so the API can
+      // skip the names Meta already holds. The API answers at once and seeds
+      // in the background.
+      await this.requestStarterTemplates(tenantId, primaryPhone.id, onboardingId);
 
       this.logger.log(`[Onboarding][${onboardingId}] ${finalStatus} for tenant=${tenantId}${warnings.length ? ' (warnings: ' + warnings.join('; ') + ')' : ''}`);
 
@@ -959,13 +999,29 @@ export class OnboardingService {
     phone: { id: string; status?: unknown },
     wabaId: string,
     accessToken: string,
+    options: { mode?: OnboardingMode; twoStepPin?: string } = {},
   ): Promise<PhoneRegistrationOutcome> {
+    if (options.mode === OnboardingMode.COEXISTENCE) {
+      this.logger.log(`[Onboarding][${onboardingId}] Coexistence: ${phone.id} is already registered by the `
+        + 'WhatsApp Business app — registration skipped, as Meta documents');
+      return { kind: 'not_required' };
+    }
+
     let registered = false;
     let error: unknown;
-    try {
-      registered = (await this.metaGraph.registerPhoneNumber(phone.id, accessToken)) === true;
-    } catch (registrationError) {
-      error = registrationError;
+    const pin = typeof options.twoStepPin === 'string' && /^\d{6}$/.test(options.twoStepPin)
+      ? options.twoStepPin : null;
+    if (pin) {
+      try {
+        registered = (await this.metaGraph.registerPhoneNumber(phone.id, accessToken, pin)) === true;
+      } catch (registrationError) {
+        error = registrationError;
+      }
+    } else {
+      // No PIN from the owner: inventing one is what left numbers with a PIN
+      // nobody knew. Meta's reading of the number decides instead.
+      this.logger.warn(`[Onboarding][${onboardingId}] No two-step PIN was provided for ${phone.id}: `
+        + 'not registering it; judging by how Meta reads the number');
     }
     if (registered) {
       this.logger.log(`[Onboarding][${onboardingId}] Phone number registered successfully`);
@@ -983,8 +1039,10 @@ export class OnboardingService {
     }
 
     const outcome = classifyPhoneRegistration({ registered, error, phoneStatus });
-    const graph = outcome.kind === 'registered' ? null : outcome.graph;
-    const cause = error === undefined
+    const graph = 'graph' in outcome ? outcome.graph : null;
+    const cause = !pin
+      ? 'no two-step PIN was provided, so registration was not attempted'
+      : error === undefined
       ? 'Meta did not answer success'
       : `Meta error code=${graph?.code ?? 'none'} subcode=${graph?.subcode ?? 'none'} `
         + `http=${graph?.httpStatus ?? 'none'}: ${graph?.message ?? 'no message'}`;
@@ -1320,7 +1378,7 @@ export class OnboardingService {
    * - Si el fallo fue DESPUÉS del token exchange (tenemos token almacenado), retoma desde discovery.
    * - Si el fallo fue DURANTE el token exchange (no hay token), indica al usuario que necesita un nuevo code.
    */
-  async retryOnboarding(id: string, user: RequestUser) {
+  async retryOnboarding(id: string, user: RequestUser, twoStepPin?: string) {
     const userId = user.sub;
     const onboarding = await this.prisma.whatsappOnboarding.findUnique({ where: { id } });
     if (!onboarding) throw new NotFoundException('Onboarding no encontrado');
@@ -1409,6 +1467,8 @@ export class OnboardingService {
         phoneNumberId: onboarding.phoneNumberId || undefined,
         wabaId: onboarding.wabaId || undefined,
         mode: onboarding.mode as OnboardingMode,
+        // Never stored with the attempt: the panel sends it again on retry.
+        twoStepPin: typeof twoStepPin === 'string' && /^\d{6}$/.test(twoStepPin) ? twoStepPin : undefined,
       },
     );
   }
@@ -1829,6 +1889,11 @@ export class OnboardingService {
             businessId: businessId || null,
             source: 'embedded_signup',
             ...billing.metadata,
+            // A reconnection undoes a Meta-side disconnect (`account_update`,
+            // see `WebhookProcessor.applyProviderDisconnect`): the panel stops
+            // reporting it and reactivation stops treating it as one.
+            provider_disconnect: null,
+            disconnected_at_provider: null,
           } as any,
         },
       });
@@ -2355,13 +2420,56 @@ export class OnboardingService {
   /**
    * Sincronizar templates en background (no bloquea el flujo principal)
    */
-  private async syncTemplatesInBackground(tenantId: string, wabaId: string, accessToken: string, onboardingId: string) {
+  /**
+   * Step 14: bring the WABA's templates into the tenant schema.
+   *
+   * Awaited, and its outcome reported: it used to run detached with a fetch
+   * that answered `[]` on any error, so a failed sync looked exactly like a
+   * WABA with no templates and `template_sync_failed` — declared, translated
+   * and handled by the panel — was never written. One Graph read and a few
+   * upserts; never throws.
+   */
+  private async syncTemplatesForSignup(tenantId: string, wabaId: string, accessToken: string, onboardingId: string): Promise<boolean> {
     try {
-      const templates = await this.metaGraph.getTemplatesForWaba(wabaId, accessToken);
+      const templates = await this.metaGraph.fetchTemplatesForWaba(wabaId, accessToken);
       await this.syncTemplatesToDb(tenantId, wabaId, templates);
-      this.logger.log(`Templates synced in background for onboarding: ${onboardingId}`);
+      this.logger.log(`[Onboarding][${onboardingId}] ${templates.length} template(s) synced for WABA=${wabaId}`);
+      return true;
     } catch (error: any) {
-      this.logger.warn(`Background template sync failed (non-critical): ${error.message}`);
+      this.logger.warn(`[Onboarding][${onboardingId}] Template sync failed for WABA=${wabaId}: ${error?.message} `
+        + '— the signup finishes with template_sync_failed');
+      return false;
+    }
+  }
+
+  /**
+   * Ask the API to seed the starter templates of the WABA behind the number
+   * just connected (`POST /internal/whatsapp-signup-completed`).
+   *
+   * The seed lives in the API (`WhatsappTemplateService`) and used to run only
+   * from `POST /channels/whatsapp/connect/complete`, which the dashboard never
+   * calls — so no number connected through Embedded Signup ever received them.
+   * Idempotent on the API side (channel flag + the catalogue synced in step
+   * 14). Best effort: the connection is complete either way, and the owner can
+   * create templates from Plantillas.
+   */
+  private async requestStarterTemplates(tenantId: string, phoneNumberId: string, onboardingId: string): Promise<void> {
+    const apiUrl = this.config.get<string>('API_INTERNAL_URL') || 'http://api:3000/api/v1';
+    const internalKey =
+      this.config.get<string>('INTERNAL_API_KEY') || this.config.get<string>('INTERNAL_JWT_SECRET');
+    const fetchFn: any = (globalThis as any).fetch;
+    if (!internalKey || !fetchFn) return;
+    try {
+      const response = await fetchFn(`${apiUrl}/internal/whatsapp-signup-completed`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-internal-key': internalKey },
+        body: JSON.stringify({ tenantId, phoneNumberId }),
+      });
+      if (!response.ok) {
+        this.logger.warn(`[Onboarding][${onboardingId}] Starter template request returned ${response.status}`);
+      }
+    } catch (error: any) {
+      this.logger.warn(`[Onboarding][${onboardingId}] Starter template request unavailable (${error?.message})`);
     }
   }
 

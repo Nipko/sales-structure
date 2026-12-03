@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import WhatsAppEmbeddedSignup from "./WhatsAppEmbeddedSignup";
 import WhatsAppSignupWarningsNotice from "./WhatsAppSignupWarningsNotice";
+import WhatsAppProviderDisconnectedNotice from "./WhatsAppProviderDisconnectedNotice";
+import { readProviderDisconnected } from "./provider-disconnects";
 import { signupBlocksRepliesOn, signupWarningGroups } from "./signup-warnings";
 import WhatsAppTriage from "./WhatsAppTriage";
 import { readRememberedTriage, routeAfterTriage } from "./whatsapp-triage";
@@ -385,6 +387,11 @@ export default function WhatsAppSetupPage() {
             {statusUnavailable && (
                 <LoadFailureNotice className="mb-6" onRetry={() => { void loadData(); }} />
             )}
+
+            {/* Meta cortó la conexión desde su lado (account_update: p. ej. la app de
+                WhatsApp Business sin abrir 14 días en coexistencia). El número ya no
+                figura como conectado; esto dice por qué y cómo volver. */}
+            <WhatsAppProviderDisconnectedNotice className="mb-6" numbers={readProviderDisconnected(status)} />
 
             {/* Meta conectó, pero con reservas. Sin esto la persona veía "conectado"
                 y se enteraba de la verificación pendiente cuando fallaba un envío.

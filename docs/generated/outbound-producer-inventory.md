@@ -64,7 +64,7 @@ llevar a la admisión económica.
 
 | Archivo:línea | Método | Carril | Canales | Efectos por respuesta |
 |---|---|---|---|---|
-| `modules/channels/channel-management.controller.ts:638` | `testTelegram` | `inline` | telegram | 1 (read) |
+| `modules/channels/channel-management.controller.ts:657` | `testTelegram` | `inline` | telegram | 1 (read) |
 
 ## Donde una respuesta se vuelve varios cargos
 
@@ -171,7 +171,7 @@ mensajes entregados, y un indicador de "escribiendo" no lo es.
 
 | Línea | Método | Primitiva | Carril | Disparador | Canales | Efectos por respuesta | Base |
 |---:|---|---|---|---|---|---|---|
-| 638 | `testTelegram` | `.sendTextMessage` | `inline` | HTTP POST telegram/test | telegram | 1 | one effect per invocation; no loop reaches this send |
+| 657 | `testTelegram` | `.sendTextMessage` | `inline` | HTTP POST telegram/test | telegram | 1 | one effect per invocation; no loop reaches this send |
 
 ### `apps/api/src/modules/conversations/conversations.service.ts`
 
@@ -249,7 +249,7 @@ mensajes entregados, y un indicador de "escribiendo" no lo es.
 
 | Línea | Método | Primitiva | Carril | Disparador | Canales | Efectos por respuesta | Base |
 |---:|---|---|---|---|---|---|---|
-| 921 | `dispatchRest` | `dispatch.send` | `dispatch_outbox` | HTTP POST send/location | dynamic | 1 | one effect per invocation; no loop reaches this send |
+| 922 | `dispatchRest` | `dispatch.send` | `dispatch_outbox` | HTTP POST send/location | dynamic | 1 | one effect per invocation; no loop reaches this send |
 
 ## La frontera economica: cero productores cobrables fuera de ella
 
@@ -282,27 +282,27 @@ buscar una llamada a la autoridad economica en el codigo del archivo.
 
 | Archivo:linea | Que sale | Admision | Nota |
 |---|---|---|---|
-| `apps/api/src/modules/channels/instagram/instagram.adapter.ts:55` | Graph `/{phone_number_id}/messages` POST | camino | Instagram is not billed per message by its provider |
-| `apps/api/src/modules/channels/instagram/instagram.adapter.ts:169` | Graph `/{phone_number_id}/messages` POST | camino | Instagram is not billed per message by its provider |
-| `apps/api/src/modules/channels/instagram/instagram.adapter.ts:185` | Graph `/{phone_number_id}/messages` POST | camino | Instagram is not billed per message by its provider |
-| `apps/api/src/modules/channels/instagram/instagram.adapter.ts:214` | Graph `/{phone_number_id}/messages` POST | camino | Instagram is not billed per message by its provider |
-| `apps/api/src/modules/channels/messenger/messenger.adapter.ts:47` | Graph `/{phone_number_id}/messages` POST | camino | Messenger is not billed per message by its provider |
-| `apps/api/src/modules/channels/messenger/messenger.adapter.ts:161` | Graph `/{phone_number_id}/messages` POST | camino | Messenger is not billed per message by its provider |
-| `apps/api/src/modules/channels/messenger/messenger.adapter.ts:177` | Graph `/{phone_number_id}/messages` POST | camino | Messenger is not billed per message by its provider |
-| `apps/api/src/modules/channels/messenger/messenger.adapter.ts:207` | Graph `/{phone_number_id}/messages` POST | camino | Messenger is not billed per message by its provider |
+| `apps/api/src/modules/channels/instagram/instagram.adapter.ts:56` | Graph `/{phone_number_id}/messages` POST | camino | Instagram is not billed per message by its provider |
+| `apps/api/src/modules/channels/instagram/instagram.adapter.ts:170` | Graph `/{phone_number_id}/messages` POST | camino | Instagram is not billed per message by its provider |
+| `apps/api/src/modules/channels/instagram/instagram.adapter.ts:186` | Graph `/{phone_number_id}/messages` POST | camino | Instagram is not billed per message by its provider |
+| `apps/api/src/modules/channels/instagram/instagram.adapter.ts:215` | Graph `/{phone_number_id}/messages` POST | camino | Instagram is not billed per message by its provider |
+| `apps/api/src/modules/channels/messenger/messenger.adapter.ts:48` | Graph `/{phone_number_id}/messages` POST | camino | Messenger is not billed per message by its provider |
+| `apps/api/src/modules/channels/messenger/messenger.adapter.ts:162` | Graph `/{phone_number_id}/messages` POST | camino | Messenger is not billed per message by its provider |
+| `apps/api/src/modules/channels/messenger/messenger.adapter.ts:178` | Graph `/{phone_number_id}/messages` POST | camino | Messenger is not billed per message by its provider |
+| `apps/api/src/modules/channels/messenger/messenger.adapter.ts:208` | Graph `/{phone_number_id}/messages` POST | camino | Messenger is not billed per message by its provider |
 | `apps/api/src/modules/channels/outbound-queue.processor.ts:688` | strict dispatch transport | si | pide permiso antes de emitir |
 | `apps/api/src/modules/channels/outbound-queue.processor.ts:1158` | `ChannelGatewayService.sendMessage` | si | pide permiso antes de emitir |
 | `apps/api/src/modules/channels/outbound-queue.processor.ts:1214` | `ChannelGatewayService.sendMessage` | si | pide permiso antes de emitir |
 | `apps/api/src/modules/channels/outbound-queue.processor.ts:1381` | `ChannelGatewayService.sendMessage` | si | pide permiso antes de emitir |
-| `apps/api/src/modules/channels/whatsapp/whatsapp.adapter.ts:67` | Graph `/{phone_number_id}/messages` POST | camino | the adapter; reachable only through `ChannelGatewayService.sendMessage` or the strict transport, and every call site of both is classified above |
-| `apps/api/src/modules/channels/whatsapp/whatsapp.adapter.ts:211` | Graph `/{phone_number_id}/messages` POST | camino | the adapter; reachable only through `ChannelGatewayService.sendMessage` or the strict transport, and every call site of both is classified above |
-| `apps/api/src/modules/channels/whatsapp/whatsapp.adapter.ts:245` | Graph `/{phone_number_id}/messages` POST | camino | the adapter; reachable only through `ChannelGatewayService.sendMessage` or the strict transport, and every call site of both is classified above |
-| `apps/api/src/modules/channels/whatsapp/whatsapp.adapter.ts:340` | Graph `/{phone_number_id}/messages` POST | camino | the adapter; reachable only through `ChannelGatewayService.sendMessage` or the strict transport, and every call site of both is classified above |
-| `apps/api/src/modules/channels/whatsapp/whatsapp.adapter.ts:381` | Graph `/{phone_number_id}/messages` POST | camino | the adapter; reachable only through `ChannelGatewayService.sendMessage` or the strict transport, and every call site of both is classified above |
-| `apps/api/src/modules/channels/whatsapp/whatsapp.adapter.ts:527` | Graph `/{phone_number_id}/messages` POST | camino | the adapter; reachable only through `ChannelGatewayService.sendMessage` or the strict transport, and every call site of both is classified above |
-| `apps/api/src/modules/channels/whatsapp/whatsapp.adapter.ts:580` | Graph `/{phone_number_id}/messages` POST | camino | the adapter; reachable only through `ChannelGatewayService.sendMessage` or the strict transport, and every call site of both is classified above |
-| `apps/api/src/modules/channels/whatsapp/whatsapp.adapter.ts:638` | Graph `/{phone_number_id}/messages` POST | camino | the adapter; reachable only through `ChannelGatewayService.sendMessage` or the strict transport, and every call site of both is classified above |
-| `apps/api/src/modules/whatsapp/services/whatsapp-messaging.service.ts:311` | Graph `/{phone_number_id}/messages` POST | si | pide permiso antes de emitir |
+| `apps/api/src/modules/channels/whatsapp/whatsapp.adapter.ts:68` | Graph `/{phone_number_id}/messages` POST | camino | the adapter; reachable only through `ChannelGatewayService.sendMessage` or the strict transport, and every call site of both is classified above |
+| `apps/api/src/modules/channels/whatsapp/whatsapp.adapter.ts:212` | Graph `/{phone_number_id}/messages` POST | camino | the adapter; reachable only through `ChannelGatewayService.sendMessage` or the strict transport, and every call site of both is classified above |
+| `apps/api/src/modules/channels/whatsapp/whatsapp.adapter.ts:246` | Graph `/{phone_number_id}/messages` POST | camino | the adapter; reachable only through `ChannelGatewayService.sendMessage` or the strict transport, and every call site of both is classified above |
+| `apps/api/src/modules/channels/whatsapp/whatsapp.adapter.ts:341` | Graph `/{phone_number_id}/messages` POST | camino | the adapter; reachable only through `ChannelGatewayService.sendMessage` or the strict transport, and every call site of both is classified above |
+| `apps/api/src/modules/channels/whatsapp/whatsapp.adapter.ts:382` | Graph `/{phone_number_id}/messages` POST | camino | the adapter; reachable only through `ChannelGatewayService.sendMessage` or the strict transport, and every call site of both is classified above |
+| `apps/api/src/modules/channels/whatsapp/whatsapp.adapter.ts:528` | Graph `/{phone_number_id}/messages` POST | camino | the adapter; reachable only through `ChannelGatewayService.sendMessage` or the strict transport, and every call site of both is classified above |
+| `apps/api/src/modules/channels/whatsapp/whatsapp.adapter.ts:581` | Graph `/{phone_number_id}/messages` POST | camino | the adapter; reachable only through `ChannelGatewayService.sendMessage` or the strict transport, and every call site of both is classified above |
+| `apps/api/src/modules/channels/whatsapp/whatsapp.adapter.ts:639` | Graph `/{phone_number_id}/messages` POST | camino | the adapter; reachable only through `ChannelGatewayService.sendMessage` or the strict transport, and every call site of both is classified above |
+| `apps/api/src/modules/whatsapp/services/whatsapp-messaging.service.ts:312` | Graph `/{phone_number_id}/messages` POST | si | pide permiso antes de emitir |
 
 ### Productores cobrables y su sumidero
 
@@ -337,7 +337,7 @@ buscar una llamada a la autoridad economica en el codigo del archivo.
 | `modules/recall/recall.service.ts:255` | `recallOne` | `dispatch_outbox` | `modules/channels/outbound-queue.processor.ts` | si |
 | `modules/tours/tours.service.ts:629` | `createBooking` | `operational_notice` | `modules/channels/outbound-queue.processor.ts` | si |
 | `modules/vacation-rental/properties.service.ts:741` | `createBooking` | `operational_notice` | `modules/channels/outbound-queue.processor.ts` | si |
-| `modules/whatsapp/whatsapp.controller.ts:921` | `dispatchRest` | `dispatch_outbox` | `modules/channels/outbound-queue.processor.ts` | si |
+| `modules/whatsapp/whatsapp.controller.ts:922` | `dispatchRest` | `dispatch_outbox` | `modules/channels/outbound-queue.processor.ts` | si |
 
 ### Lo que esta comprobacion no puede ver
 

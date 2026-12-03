@@ -102,7 +102,7 @@ Todo esto lo hace `OffboardingService.disconnectAllChannels(tenantId)` de forma 
 
 - El `waba_id` **no** vive en `channel_accounts.metadata`, sino en el **schema del tenant**: `SELECT meta_waba_id FROM whatsapp_channels WHERE phone_number_id = $1` (donde `$1` es `channel_accounts.account_id`).
 - El token es la credencial `whatsapp_credentials` con `credential_type = 'system_user_token'` (desencriptada AES-256-GCM).
-- Desuscribe la app del WABA: `DELETE https://graph.facebook.com/v21.0/{waba_id}/subscribed_apps?access_token={token}`.
+- Desuscribe la app del WABA: `DELETE https://graph.facebook.com/{META_GRAPH_API_VERSION}/{waba_id}/subscribed_apps?access_token={token}`.
 - El número **permanece** en el WABA del cliente; puede reconectarlo con cualquier BSP. Los templates se quedan en su WABA.
 
 ### 3.2 Telegram
@@ -114,7 +114,7 @@ Todo esto lo hace `OffboardingService.disconnectAllChannels(tenantId)` de forma 
 ### 3.3 Messenger
 
 - Credencial `credential_type = 'messenger_page_token'` (no `messenger_token`).
-- `DELETE https://graph.facebook.com/v21.0/{pageId}/subscribed_apps?access_token={page_token}` (`pageId` = `account.account_id`).
+- `DELETE https://graph.facebook.com/{META_GRAPH_API_VERSION}/{pageId}/subscribed_apps?access_token={page_token}` (`pageId` = `account.account_id`).
 - La página de Facebook del cliente no se ve afectada.
 
 ### 3.4 Instagram

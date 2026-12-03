@@ -1,3 +1,4 @@
+import { metaGraphUrl } from '../../../common/utils/meta-graph.util';
 import { whatsAppProviderRecipient } from '@parallext/shared';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -30,7 +31,7 @@ import { foldableCaption } from '../native-caption';
 export class WhatsAppAdapter implements IChannelAdapter, StrictDispatchTransport {
     readonly channelType: ChannelType = 'whatsapp';
     private readonly logger = new Logger(WhatsAppAdapter.name);
-    private readonly apiUrl = 'https://graph.facebook.com/v25.0';
+    private readonly apiUrl = metaGraphUrl();
 
     constructor(private configService: ConfigService) {}
 

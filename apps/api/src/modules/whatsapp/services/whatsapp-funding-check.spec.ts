@@ -1,3 +1,4 @@
+import { META_GRAPH_API_VERSION } from '@parallext/shared';
 import { WhatsappConnectionService } from './whatsapp-connection.service';
 describe('WhatsApp funding verification',()=>{
     const originalFetch=global.fetch;
@@ -13,7 +14,7 @@ describe('WhatsApp funding verification',()=>{
         const h=harness({id:'987654',primary_funding_id:'funding-secret'});
         expect(await h.service.checkFunding('tenant_schema','123456')).toMatchObject({state:'attached',wabaId:'987654'});
         expect(h.resolve).toHaveBeenCalledWith('tenant_schema','123456');
-        expect(global.fetch).toHaveBeenCalledWith('https://graph.facebook.com/v21.0/987654?fields=id,primary_funding_id',expect.objectContaining({headers:{Authorization:'Bearer synthetic-secret'}}));
+        expect(global.fetch).toHaveBeenCalledWith(`https://graph.facebook.com/${META_GRAPH_API_VERSION}/987654?fields=id,primary_funding_id`,expect.objectContaining({headers:{Authorization:'Bearer synthetic-secret'}}));
         const stored=JSON.stringify(h.prisma.$executeRawUnsafe.mock.calls);
         expect(stored).not.toContain('synthetic-secret');expect(stored).not.toContain('funding-secret');
     });

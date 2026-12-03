@@ -1,6 +1,6 @@
 # WhatsApp Coexistence Mode — Manual Técnico
 
-> **Actualizado**: 2026-09-13 (último cambio de código documentado: partner solution opcional; revisado el 2026-10-08 sin cambios de contenido posteriores). Base verificada contra el código el 2026-08-09. Ingesta de coexistencia en `apps/whatsapp` (puerto 3002); el procesamiento de IA vive en la API (`apps/api`, puerto 3000). Incluye multi-canal por tipo (gate de plan) y marca los guards `metadata.source` que **todavía no** están implementados en la API.
+> **Actualizado**: 2026-12-03 (registro omitido en coexistencia, PIN de dos pasos del dueño, `PARTNER_REMOVED` y demás desconexiones de Meta, plantillas iniciales, versión única de Graph). Base verificada contra el código el 2026-08-09. Ingesta de coexistencia en `apps/whatsapp` (puerto 3002); el procesamiento de IA vive en la API (`apps/api`, puerto 3000). Incluye multi-canal por tipo (gate de plan) y marca los guards `metadata.source` que **todavía no** están implementados en la API.
 
 ## Resumen
 
@@ -115,7 +115,7 @@ Meta Cloud API
 2. `progress=100` indica que la sincronización está completa
 3. Si no hay datos para una fase, Meta no envía webhook para esa fase
 4. **Ventana de 24h**: El negocio tiene 24 horas post-onboarding para autorizar el sync
-5. Media con `media_id` (solo <14 días): descargar vía `GET graph.facebook.com/v21.0/{media_id}` (versión Graph alineada con `apps/api/src/modules/media-processing/media-download.service.ts`). **Nota**: la descarga de media histórica **aún no está implementada** — `processCoexHistory` hoy solo guarda metadata vía `parseContent` (ver Pendiente #2)
+5. Media con `media_id` (solo <14 días): descargar vía `GET graph.facebook.com/{META_GRAPH_API_VERSION}/{media_id}` (versión Graph alineada con `apps/api/src/modules/media-processing/media-download.service.ts`). **Nota**: la descarga de media histórica **aún no está implementada** — `processCoexHistory` hoy solo guarda metadata vía `parseContent` (ver Pendiente #2)
 6. Media >14 días: solo metadata (tipo, timestamp), sin archivo disponible
 
 ### Deduplicación
@@ -351,11 +351,37 @@ acceso a él.
 SELECT is_coexistence FROM whatsapp_channels WHERE phone_number_id = '...';
 ```
 
+### Registro del número (paso 8)
+
+- **Coexistencia: no se registra.** La guía de Meta para incorporar usuarios de la app WhatsApp
+  Business ("Onboarding WhatsApp Business app users") indica omitir `POST /{phone-number-id}/register`
+  porque el número ya está registrado por la app. Antes lo registrábamos igual, con un PIN inventado;
+  ahora el resultado es `not_required` y no hay aviso.
+- **Número nuevo / migración: el PIN lo escribe el dueño.** `/register` exige un PIN de verificación
+  en dos pasos de 6 dígitos: el vigente si el número ya tiene uno (migración), el que tendrá si no.
+  El panel lo pide antes de abrir la ventana de Meta (`twoStepPin` en `POST /onboarding/start`; también
+  en `POST /onboarding/:id/retry`). Viaja en ese único request y **no se guarda, no se loguea ni se
+  audita**. Sin PIN no se inventa uno: si Meta no lee el número como `CONNECTED`, termina con
+  `phone_registration_deferred`.
+- **Por qué pedirlo y no guardarlo cifrado.** Las dos opciones evaluadas: (a) generar uno, guardarlo
+  cifrado (AES-256-GCM, como `whatsapp_credentials`) y mostrárselo al `tenant_admin`; (b) pedírselo al
+  dueño. Se eligió (b): no deja un secreto en reposo ni una pantalla o endpoint nuevo que lo descifre
+  (otra superficie de exfiltración para algo que controla la migración del número); es la única que
+  funciona en una **migración** con 2FA activo, donde Meta rechaza cualquier PIN que no sea el vigente
+  (`133005`); y el dueño queda con un PIN que conoce. Meta además está retirando el PIN para números
+  elegibles del nuevo modelo de cuentas (sep-2026): para ellos `/register` ya no lo valida, pero pide
+  seguir enviando uno válido hasta anunciar el cambio de contrato.
+
 ### Tokens y credenciales (coexistencia y estándar)
 
-El onboarding (`OnboardingService`, paso ~11) intenta un **System User Token permanente**
-(`metaGraph.generateSystemUserToken`, flujo Tech Partner; **no bloqueante**: si falla se conserva el
-long-lived ~60 días). El mejor token disponible se guarda **cifrado AES-256-GCM**
+El onboarding (`OnboardingService`, paso ~11) guarda el token del Embedded Signup: el intercambio del
+código devuelve el **Business Integration System User** del cliente, y el paso 5 lee su vencimiento real
+con `debug_token` (`expires_at = 0` → permanente). El antiguo intento de acuñar un token con
+`POST /{SYSTEM_USER_ID}/access_tokens` (`generateSystemUserToken`) **se retiró** (dic-2026): Meta lo
+documenta en la Marketing API para los system users del propio negocio, no como camino de un Tech
+Provider; cuando fallaba solo quedaba un log, y cuando funcionaba producía el token del system user del
+proveedor, el que el paso 5 se niega a guardar. Si la credencial guardada vence, el onboarding termina
+con el aviso **`credential_not_permanent`** (panel, 4 idiomas). El token se guarda **cifrado AES-256-GCM**
 (`storeEncryptedCredential` → `encryptToken`) en la tabla `whatsapp_credentials`
 (`credential_type = 'system_user_token'`, `rotation_state = 'active'`), con verificación de persistencia.
 
@@ -373,6 +399,36 @@ SELECT access_token FROM channel_accounts WHERE account_id = '<phone_number_id>'
 
 En runtime, `ChannelTokenService.getChannelToken(tenantId, 'whatsapp', accountId?)` resuelve el token
 real por-cuenta desde la credencial cifrada (cache 5 min en Redis), sin migración global de esquema.
+
+---
+
+## Desconexión del lado de Meta (`account_update`)
+
+Meta avisa con `account_update` (`value.event`, la WABA en `value.waba_info.waba_id`; el `entry.id`
+puede ser el negocio socio, no la WABA). En coexistencia trae además
+`disconnection_info = { reason, initiated_by }`:
+
+| Evento / motivo | Qué pasó |
+|---|---|
+| `PARTNER_REMOVED` + `PRIMARY_INACTIVITY` (`SYSTEM`) | la app WhatsApp Business no se abrió ~14 días |
+| `PARTNER_REMOVED` + `ACCOUNT_DISCONNECTED` (`USER`) | el dueño nos desconectó desde la app (Ajustes → Cuenta → Plataforma empresarial) |
+| `PARTNER_APP_UNINSTALLED` | se revocaron los permisos de la app |
+| `ACCOUNT_DELETED` | la cuenta se eliminó |
+
+`WebhookProcessor.processAccountUpdate` (`accountUpdateEffect`) trata esos tres eventos como
+**desconexión del proveedor**: `whatsapp_channels.channel_status = 'disconnected'` para la WABA,
+`channel_accounts.is_active = false` con `metadata.provider_disconnect = {event, reason, initiated_by, at}`
+y `disconnected_at_provider = true` (la reactivación por bandera no lo revive), borra la caché
+`wa:tenant:{phoneNumberId}`, audita `channel_disconnected_by_provider` y llama a
+`POST /internal/whatsapp-provider-disconnected`. La API verifica que las cuentas estén de verdad
+inactivas, emite `AGENT_QUALITY_DEPENDENCIES_UPDATED` y manda un correo a los `tenant_admin` con el
+motivo (`whatsappProviderDisconnectedEmail`, 4 idiomas). `GET /channels/whatsapp/status` devuelve
+`providerDisconnected` y Canales → WhatsApp muestra el aviso rojo con el motivo y cómo reconectar.
+Reconectar por Embedded Signup limpia la marca.
+
+**Cualquier otro evento ya no cambia el canal.** Antes todo lo que no fuera `FLAGGED`/`DISABLED`
+escribía `connected`: `PARTNER_REMOVED` dejaba el panel en "Conectado" y un evento rutinario revivía
+un número desconectado. `UNFLAGGED` solo devuelve a `connected` un canal `flagged`.
 
 ---
 
@@ -407,8 +463,10 @@ real por-cuenta desde la credencial cifrada (cache 5 min en Redis), sin migraci�
 |---|---|
 | `apps/whatsapp/src/modules/webhooks/webhooks.service.ts` | 3 nuevos handlers: `handleMessageEchoEvent`, `handleHistoryEvent`, `handleContactSyncEvent` |
 | `apps/whatsapp/src/modules/jobs/webhook.processor.ts` | 3 nuevos procesadores: `processCoexEcho`, `processCoexHistory`, `processCoexContacts` |
-| `apps/whatsapp/src/modules/onboarding/onboarding.service.ts` | Modos `NEW/EXISTING/COEXISTENCE`; System User Token cifrado (`storeEncryptedCredential`); `registerChannelAccount` + gate `assertChannelAccountQuotaViaApi` |
-| `apps/whatsapp/src/modules/meta-graph/meta-graph.service.ts` | `generateSystemUserToken` (Tech Partner); los campos de webhook se configuran en Meta Dashboard |
+| `apps/whatsapp/src/modules/onboarding/onboarding.service.ts` | Modos `NEW/EXISTING/COEXISTENCE`; registro omitido en coexistencia; credencial cifrada (`storeEncryptedCredential`); `registerChannelAccount` + gate `assertChannelAccountQuotaViaApi`; avisos `template_sync_failed` y `credential_not_permanent`; pide las plantillas iniciales a la API |
+| `apps/whatsapp/src/modules/jobs/webhook.processor.ts` | `accountUpdateEffect` + desconexión del proveedor (`PARTNER_REMOVED`…) |
+| `apps/api/src/modules/whatsapp/services/whatsapp-esu-followup.service.ts` | Siembra de plantillas iniciales y correo de desconexión de Meta |
+| `apps/whatsapp/src/modules/meta-graph/meta-graph.service.ts` | `registerPhoneNumber` con PIN obligatorio; `generateSystemUserToken` retirado (dic-2026); los campos de webhook se configuran en Meta Dashboard |
 | `apps/api/src/modules/internal/internal.controller.ts` | `POST /internal/channel-account-quota-check` (gate `maxChannelAccounts`, 403 `plan_limit_reached`) |
 | `apps/api/src/modules/throttle/tenant-throttle.service.ts` | `enforceChannelAccountLimit` (plan × canal + override por tenant) |
 | `apps/dashboard/src/app/admin/channels/whatsapp/page.tsx` | UI con 3 rutas de conexión |
@@ -418,12 +476,12 @@ real por-cuenta desde la credencial cifrada (cache 5 min en Redis), sin migraci�
 
 ## Pendiente (estado real jul-2026)
 
-Estado verificado contra el código. Los items 1, 3, 4, 5 y 6 siguen **abiertos**.
+Estado verificado contra el código. Los items 1, 3, 4, 5 y 8 siguen **abiertos**; el 6 se cerró el 2026-12-03.
 
 1. 🔴 **Abierto — Dashboard de progreso de sync**: mostrar barra de progreso en el dashboard usando las keys
    `coex:sync:*`. El backend ya las escribe (por chunk 1h + al completar 24h), pero **no hay UI** que las consuma.
 2. 🔴 **Abierto — Descarga de media histórica**: `processCoexHistory` guarda solo metadata; falta descargar los
-   archivos vía `GET graph.facebook.com/v21.0/{media_id}` para media <14 días (endpoint alineado con
+   archivos vía `GET graph.facebook.com/{META_GRAPH_API_VERSION}/{media_id}` para media <14 días (endpoint alineado con
    `media-download.service.ts`).
 3. 🔴 **Abierto — Indicador visual en inbox**: badge "Enviado desde app" para mensajes con `source=waba_echo`.
 4. 🔴 **Abierto — Indicador visual en inbox**: badge "Histórico" para mensajes con `source=historical`.
@@ -432,10 +490,16 @@ Estado verificado contra el código. Los items 1, 3, 4, 5 y 6 siguen **abiertos*
    `/internal/inbound-message` **corren el pipeline de IA completo**. Hay que agregar el early-return de
    solo-almacenar para `waba_echo` / `historical`. (Esto es lo que las tablas de este manual describen como
    "objetivo", no como vigente.)
-6. 🔴 **Abierto — Reconexión automática**: `WebhookProcessor.processAccountUpdate` hoy solo mapea
-   `FLAGGED → flagged` y `DISABLED → disconnected`; **cualquier otro evento** (incluido `PARTNER_REMOVED` por
-   expiración de 14 días sin abrir la app) cae al default `connected`. Falta detectar la expiración y notificar
-   al usuario.
+6. ✅ **Cerrado (2026-12-03) — Expiración y desconexión de Meta**: `PARTNER_REMOVED` (14 días sin abrir la
+   app, o desconexión desde la app), `PARTNER_APP_UNINSTALLED` y `ACCOUNT_DELETED` marcan el canal
+   desconectado y avisan al dueño (correo + panel). Ver "Desconexión del lado de Meta". No hay reconexión
+   automática: Meta exige que el dueño vuelva a pasar por Embedded Signup.
 7. ⚪ **Limitación permanente de Meta — Webhook field subscription via API**: Meta no expone API para suscribir
    campos individuales; `history`, `smb_message_echoes` y `smb_app_state_sync` se habilitan **manualmente** en el
    App Dashboard. No es deuda propia.
+8. 🔴 **Abierto (alto) — Sincronización inicial `smb_app_data`**: Meta pide, tras el Embedded Signup de
+   coexistencia, `POST /{phone-number-id}/smb_app_data` con `sync_type = smb_app_state_sync` (contactos) y
+   luego `sync_type = history` (historial), **una sola vez cada una y dentro de las 24 h**; si no, el negocio
+   tiene que desvincularse y volver a empezar. Ningún código del repo hace esa llamada, así que los webhooks
+   `history` y `smb_app_state_sync` que este manual describe no llegan por iniciativa nuestra. (Hallado el
+   2026-12-03; fuera del alcance de las correcciones de ese día.)

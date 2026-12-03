@@ -8,6 +8,44 @@ import { firstValueFrom } from 'rxjs';
 import { PrismaService } from '../prisma/prisma.service';
 import Redis from 'ioredis';
 
+/**
+ * What a Meta `account_update` event does to `whatsapp_channels.channel_status`.
+ *
+ * `null` = nothing. Only events whose meaning for the channel is known change
+ * it; the old default ("anything else → connected") brought disconnected
+ * numbers back and hid PARTNER_REMOVED.
+ *
+ *   · PARTNER_REMOVED — the business removed us from its WABA, or Meta cut a
+ *     coexistence number (`disconnection_info.reason`: PRIMARY_INACTIVITY after
+ *     ~14 days without opening the WhatsApp Business app, ACCOUNT_DISCONNECTED
+ *     when the owner disconnected us from the app, …);
+ *   · PARTNER_APP_UNINSTALLED — the business revoked our app's permissions;
+ *   · ACCOUNT_DELETED — the account no longer exists.
+ *   Those three are a provider disconnect: routing off and the owner told.
+ *   · DISABLED / FLAGGED — the legacy mappings, kept as they were.
+ *   · UNFLAGGED — back to `connected`, but only from `flagged`: never revives
+ *     a number that is disconnected.
+ */
+export type AccountUpdateEffect = {
+  status: 'disconnected' | 'flagged' | 'connected';
+  /** Only rows currently in this status change. */
+  onlyFrom?: string;
+  providerDisconnect: boolean;
+};
+
+export const PROVIDER_DISCONNECT_EVENTS: ReadonlySet<string> = new Set([
+  'PARTNER_REMOVED', 'PARTNER_APP_UNINSTALLED', 'ACCOUNT_DELETED',
+]);
+
+export function accountUpdateEffect(event: unknown): AccountUpdateEffect | null {
+  const name = String(event ?? '').trim().toUpperCase();
+  if (PROVIDER_DISCONNECT_EVENTS.has(name)) return { status: 'disconnected', providerDisconnect: true };
+  if (name === 'DISABLED') return { status: 'disconnected', providerDisconnect: false };
+  if (name === 'FLAGGED') return { status: 'flagged', providerDisconnect: false };
+  if (name === 'UNFLAGGED') return { status: 'connected', onlyFrom: 'flagged', providerDisconnect: false };
+  return null;
+}
+
 @Processor('webhooks')
 export class WebhookProcessor extends WorkerHost {
   private readonly logger = new Logger(WebhookProcessor.name);
@@ -442,32 +480,124 @@ export class WebhookProcessor extends WorkerHost {
   }
 
   /**
-   * Account update — actualiza el channel_status del tenant afectado
+   * Account update — what a Meta `account_update` changes about our channels.
+   *
+   * It used to map FLAGGED → flagged, DISABLED → disconnected and EVERY other
+   * event → `connected`. Meta sends PARTNER_REMOVED when a coexistence number
+   * is cut (the WhatsApp Business app not opened for ~14 days, or the owner
+   * disconnecting us from the app), and that wrote `connected`: the panel kept
+   * saying "Conectado" for a number Meta no longer let us use, and any routine
+   * event could bring a disconnected number back to life. Now only the events
+   * in `accountUpdateEffect` change anything; the rest are logged.
+   *
+   * A provider disconnect also deactivates the routing account (the authority
+   * every send checks, with `disconnected_at_provider` so reactivation knows a
+   * flag flip is not enough), audits it and asks the API to tell the tenant's
+   * admins. DB failures throw so BullMQ retries; the API call is best effort.
    */
   private async processAccountUpdate(data: any) {
-    this.logger.log(`Account update for WABA ${data.wabaId}: ${data.event}`);
+    const wabaId = String(data?.wabaId ?? '').trim();
+    const event = String(data?.event ?? '').trim().toUpperCase();
+    const effect = accountUpdateEffect(event);
+    this.logger.log(`Account update for WABA ${wabaId || '(none)'}: ${event || '(no event)'}`
+      + (effect ? ` → ${effect.status}` : ' → no channel change'));
+    if (!effect || !wabaId) return;
 
-    try {
-      // Mapear WABA ID → tenant y actualizar estado del canal
-      const tenants = await this.prisma.$queryRaw<{ schema_name: string }[]>`
-        SELECT schema_name FROM public.tenants WHERE schema_name IS NOT NULL
-      `;
-
-      for (const tenant of tenants) {
-        try {
-          await this.prisma.executeInTenantSchema(
-            tenant.schema_name,
-            `UPDATE whatsapp_channels
-             SET channel_status = $1, updated_at = NOW()
-             WHERE meta_waba_id = $2`,
-            [data.event === 'FLAGGED' ? 'flagged' : data.event === 'DISABLED' ? 'disconnected' : 'connected', data.wabaId],
-          );
-        } catch {
-          // Tenant may not have this WABA, ignore
-        }
+    const tenants = await this.prisma.$queryRaw<{ schema_name: string }[]>`
+      SELECT schema_name FROM public.tenants WHERE schema_name IS NOT NULL
+    `;
+    for (const tenant of tenants) {
+      try {
+        await this.prisma.executeInTenantSchema(
+          tenant.schema_name,
+          `UPDATE whatsapp_channels
+              SET channel_status = $1, updated_at = NOW()
+            WHERE meta_waba_id = $2
+              AND ($3::text IS NULL OR lower(trim(coalesce(channel_status, ''))) = $3::text)`,
+          [effect.status, wabaId, effect.onlyFrom ?? null],
+        );
+      } catch {
+        // Tenant schema without the table: nothing of this WABA lives there.
       }
+    }
+
+    if (effect.providerDisconnect) {
+      await this.applyProviderDisconnect(wabaId, event, data?.payload);
+    }
+  }
+
+  /** Routing off, cache off, audit, and the owner told — for a WABA Meta cut on its side. */
+  private async applyProviderDisconnect(wabaId: string, event: string, payload: any) {
+    const info = payload?.disconnection_info;
+    const marker = {
+      event,
+      reason: typeof info?.reason === 'string' ? info.reason : null,
+      initiated_by: typeof info?.initiated_by === 'string' ? info.initiated_by : null,
+      at: new Date().toISOString(),
+    };
+    const accounts = await this.prisma.$queryRawUnsafe(
+      `UPDATE public.channel_accounts
+          SET is_active = false,
+              metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(
+                  'disconnected_at', NOW()::text,
+                  'disconnected_at_provider', true,
+                  'provider_disconnect', $2::jsonb
+              ),
+              updated_at = NOW()
+        WHERE channel_type = 'whatsapp'
+          AND is_active = true
+          AND metadata->>'wabaId' = $1
+      RETURNING tenant_id, account_id`,
+      wabaId, JSON.stringify(marker),
+    ) as Array<{ tenant_id: string; account_id: string }>;
+    if (!accounts?.length) {
+      this.logger.log(`Provider disconnect (${event}) for WABA ${wabaId}: no active routing account — nothing to do`);
+      return;
+    }
+
+    const byTenant = new Map<string, string[]>();
+    for (const account of accounts) {
+      const tenantId = String(account.tenant_id);
+      byTenant.set(tenantId, [...(byTenant.get(tenantId) ?? []), String(account.account_id)]);
+      await this.redis.del(`wa:tenant:${account.account_id}`).catch(() => undefined);
+    }
+
+    for (const [tenantId, phoneNumberIds] of byTenant) {
+      this.logger.warn(`Meta disconnected WABA ${wabaId} (${event}${marker.reason ? `/${marker.reason}` : ''}) — `
+        + `tenant ${tenantId}: ${phoneNumberIds.length} number(s) marked disconnected`);
+      try {
+        await this.prisma.auditLog.create({
+          data: {
+            action: 'channel_disconnected_by_provider',
+            tenantId,
+            userId: 'system',
+            resource: `whatsapp_waba:${wabaId}`,
+            details: { source: 'whatsapp-service', wabaId, phoneNumberIds, ...marker } as any,
+          },
+        });
+      } catch (error: any) {
+        this.logger.warn(`Audit of provider disconnect failed for tenant ${tenantId}: ${error?.message}`);
+      }
+      await this.notifyProviderDisconnect(tenantId, wabaId, phoneNumberIds, event, marker.reason);
+    }
+  }
+
+  private async notifyProviderDisconnect(
+    tenantId: string, wabaId: string, phoneNumberIds: string[], event: string, reason: string | null,
+  ) {
+    const apiUrl = this.configService.get<string>('API_INTERNAL_URL') || 'http://api:3000/api/v1';
+    const internalKey = this.configService.get<string>('INTERNAL_API_KEY')
+      || this.configService.get<string>('INTERNAL_JWT_SECRET');
+    if (!internalKey) return;
+    try {
+      await firstValueFrom(this.httpService.post(
+        `${apiUrl}/internal/whatsapp-provider-disconnected`,
+        { tenantId, wabaId, phoneNumberIds, event, ...(reason ? { reason } : {}) },
+        { headers: { 'x-internal-key': internalKey }, timeout: 5000 },
+      ));
     } catch (error: any) {
-      this.logger.warn(`Account update processing failed: ${error.message}`);
+      // The channel is already marked; the panel shows it. Only the email is lost.
+      this.logger.warn(`Could not ask the API to notify tenant ${tenantId} of the disconnect: ${error?.message}`);
     }
   }
 

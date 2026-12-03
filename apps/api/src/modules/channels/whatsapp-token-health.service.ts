@@ -1,3 +1,4 @@
+import { metaGraphUrl } from '../../common/utils/meta-graph.util';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Cron } from '@nestjs/schedule';
@@ -84,7 +85,7 @@ export class WhatsappTokenHealthService {
                 if (!token) continue;
 
                 const res = await fetch(
-                    `https://graph.facebook.com/v21.0/debug_token?input_token=${encodeURIComponent(token)}` +
+                    `${metaGraphUrl()}/debug_token?input_token=${encodeURIComponent(token)}` +
                     `&access_token=${encodeURIComponent(`${appId}|${appSecret}`)}`,
                 );
                 const body: any = await res.json();

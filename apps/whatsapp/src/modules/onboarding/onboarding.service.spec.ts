@@ -15,7 +15,6 @@ describe('OnboardingService Business Portfolio resolution', () => {
   function createHarness(options?: {
     directWaba?: Record<string, any>;
     discoveredWabas?: Array<Record<string, any>>;
-    systemUserToken?: { accessToken: string; tokenType: string } | null;
   }) {
     let persistedOnboarding: Record<string, any> = {};
     const prisma = {
@@ -48,7 +47,6 @@ describe('OnboardingService Business Portfolio resolution', () => {
       getBusinessAccountsForToken: jest.fn().mockResolvedValue(options?.discoveredWabas || []),
       getPhoneNumbersForWaba: jest.fn().mockResolvedValue([phone]),
       registerPhoneNumber: jest.fn().mockResolvedValue(true),
-      generateSystemUserToken: jest.fn().mockResolvedValue(options?.systemUserToken ?? null),
       subscribeAppToWaba: jest.fn().mockResolvedValue(true),
       getBusinessVerificationStatus: jest.fn().mockResolvedValue('verified'),
     };
@@ -72,7 +70,8 @@ describe('OnboardingService Business Portfolio resolution', () => {
         accessToken, expiresInSeconds, minted: true,
       }),
     );
-    jest.spyOn(service as any, 'syncTemplatesInBackground').mockImplementation(() => undefined);
+    jest.spyOn(service as any, 'syncTemplatesForSignup').mockResolvedValue(true);
+    jest.spyOn(service as any, 'requestStarterTemplates').mockResolvedValue(undefined);
 
     const continueOnboarding = async (businessId?: string) => {
       const quota = jest.spyOn(service as any, 'assertChannelAccountQuotaViaApi').mockResolvedValue(undefined);
@@ -178,30 +177,27 @@ describe('OnboardingService Business Portfolio resolution', () => {
     expect(harness.metaGraph.getBusinessVerificationStatus).not.toHaveBeenCalled();
   });
 
-  it('uses the customer user token for portfolio verification even when a System User token exists', async () => {
+  it('signs with the Embedded Signup token and never mints a provider System User token', async () => {
+    // `generateSystemUserToken` (retired) asked `POST /{SYSTEM_USER_ID}/access_tokens`
+    // with the client's token: when it worked it produced the PROVIDER's own
+    // system-user token, the one step 5b refuses to store. The credential is
+    // the Embedded Signup token, for verification and webhooks alike.
     const harness = createHarness({
       discoveredWabas: [
         { id: wabaId, name: 'Selected WABA', businessId: 'business-owner' },
       ],
-      systemUserToken: {
-        accessToken: 'system-user-token',
-        tokenType: 'system_user',
-      },
     });
 
     await harness.continueOnboarding('business-owner');
 
+    expect((harness.metaGraph as any).generateSystemUserToken).toBeUndefined();
     expect(harness.metaGraph.getBusinessVerificationStatus).toHaveBeenCalledWith(
       'business-owner',
       'long-lived-token',
     );
-    expect(harness.metaGraph.getBusinessVerificationStatus).not.toHaveBeenCalledWith(
-      'business-owner',
-      'system-user-token',
-    );
     expect(harness.metaGraph.subscribeAppToWaba).toHaveBeenCalledWith(
       wabaId,
-      'system-user-token',
+      'long-lived-token',
     );
     // ── AND WHOSE TOKEN IT IS — ONLY WHEN THAT IS ESTABLISHED ──────────────
     //
@@ -413,9 +409,6 @@ describe('OnboardingService Business Portfolio resolution', () => {
       const coverage = (harness.service as any).resolveCredentialForCoverage;
       expect(coverage).toHaveBeenCalledTimes(1);
       expect(coverage.mock.calls[0][3]).toBe(0);
-      // The provider System User mint stays exactly where it was — owner
-      // decision pending — it just no longer decides the expiry alone.
-      expect(harness.metaGraph.generateSystemUserToken).toHaveBeenCalledWith(wabaId, 'long-lived-token');
     });
 
     it('fails closed before storing anything when the token is the PROVIDER system user', async () => {

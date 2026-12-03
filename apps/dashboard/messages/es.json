@@ -4108,6 +4108,24 @@
         "title": "Qué implica esta opción",
         "more": "Ver más detalles"
       },
+      "twoStepPin": {
+        "label": "PIN de verificación en dos pasos (6 dígitos)",
+        "help": "Si tu número ya tiene un PIN de verificación en dos pasos, escríbelo. Si no, elige uno nuevo y guárdalo: Meta lo pide para registrar el número y lo vas a necesitar si algún día lo migras o lo vuelves a registrar. Parallly no lo guarda.",
+        "invalid": "El PIN tiene que tener exactamente 6 dígitos."
+      },
+      "providerDisconnected": {
+        "title": "Meta desconectó un número de WhatsApp",
+        "numberOn": "{number} — desde el {date}",
+        "action": "Tu agente no recibe ni responde mensajes en ese número. Para recuperarlo, abre la app de WhatsApp Business en tu teléfono y vuelve a conectar el número aquí.",
+        "reasons": {
+          "PRIMARY_INACTIVITY": "La app de WhatsApp Business no se abrió en el teléfono durante unos 14 días. Con la coexistencia, Meta exige abrirla al menos una vez cada 14 días.",
+          "ACCOUNT_DISCONNECTED": "Se desconectó Parallly desde la app de WhatsApp Business.",
+          "PARTNER_REMOVED": "Se quitó el acceso de Parallly a tu cuenta de WhatsApp Business en Meta.",
+          "PARTNER_APP_UNINSTALLED": "Se retiraron los permisos de Parallly sobre tu cuenta de WhatsApp Business en Meta.",
+          "ACCOUNT_DELETED": "La cuenta de WhatsApp Business se eliminó en Meta.",
+          "generic": "Meta cortó la conexión desde su lado."
+        }
+      },
       "warnings": {
         "title": "Conectado, con algunas cosas pendientes",
         "subtitle": "Tu número quedó conectado, pero Meta dejó estos puntos abiertos:",
@@ -4115,7 +4133,8 @@
           "business_not_verified": "Tu empresa todavía no está verificada en Meta. Vas a poder responder, pero con un límite diario de conversaciones hasta que completes la verificación en Meta Business.",
           "webhook_subscription_failed": "No pudimos confirmar la suscripción a los mensajes entrantes. Prueba enviarte un mensaje: si tu agente no responde, escríbenos y lo resolvemos.",
           "phone_registration_deferred": "El registro del número quedó pendiente del lado de Meta. Mientras no se complete no sale ningún mensaje desde él, y no se resuelve solo: escríbenos a soporte y lo terminamos contigo.",
-          "template_sync_failed": "No pudimos traer tus plantillas de mensaje. Puedes sincronizarlas de nuevo desde Plantillas."
+          "template_sync_failed": "No pudimos traer tus plantillas de mensaje. Puedes sincronizarlas de nuevo desde Plantillas.",
+          "credential_not_permanent": "Meta nos dio una autorización que vence (no permanente). Tu agente responde con normalidad, pero antes de que venza tendrás que volver a conectar el número; aquí y en Canales te avisaremos cuando se acerque la fecha."
         },
         "recordedOn": "Meta lo informó al conectar este número, el {date}."
       },

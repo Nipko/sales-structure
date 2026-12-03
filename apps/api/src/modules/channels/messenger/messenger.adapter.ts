@@ -1,3 +1,4 @@
+import { metaGraphUrl } from '../../../common/utils/meta-graph.util';
 import { Injectable, Logger } from '@nestjs/common';
 import { toPlainText } from '../../../common/utils/channel-text-format.util';
 import { ConfigService } from '@nestjs/config';
@@ -17,13 +18,13 @@ import {
  * pages_messaging permission.
  * 
  * Webhook events: page → messaging → message
- * API: https://graph.facebook.com/v21.0/me/messages
+ * API: https://graph.facebook.com/<version>/me/messages
  */
 @Injectable()
 export class MessengerAdapter implements IChannelAdapter, StrictDispatchTransport {
     readonly channelType: ChannelType = 'messenger';
     private readonly logger = new Logger(MessengerAdapter.name);
-    private readonly apiUrl = 'https://graph.facebook.com/v21.0';
+    private readonly apiUrl = metaGraphUrl();
 
     constructor(private configService: ConfigService) { }
 

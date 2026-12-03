@@ -35,8 +35,11 @@ export class OnboardingController {
   @Post(':id/retry')
   @Roles('super_admin', 'tenant_admin')
   @ApiOperation({ summary: 'Reintentar un onboarding fallido' })
-  async retry(@Param('id') id: string, @Request() req: any) {
-    return this.onboardingService.retryOnboarding(id, req.user);
+  async retry(@Param('id') id: string, @Request() req: any, @Body() body?: { twoStepPin?: unknown }) {
+    // The two-step PIN is never stored with the attempt, so a retry that has
+    // to register the number carries it again.
+    const twoStepPin = typeof body?.twoStepPin === 'string' ? body.twoStepPin : undefined;
+    return this.onboardingService.retryOnboarding(id, req.user, twoStepPin);
   }
 
   @Post(':id/resync')

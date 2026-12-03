@@ -41,6 +41,13 @@ function harness(options: {
   stepSevenStatus?: string;
   /** What a second read of the WABA's phones answers; an Error rejects. */
   reread?: Array<Record<string, unknown>> | Error;
+  /** The PIN the owner typed; `null` = none. Default: a valid one. */
+  twoStepPin?: string | null;
+  mode?: OnboardingMode;
+  /** `debug_token` expiry; default 0 (a never-expiring BISU). */
+  tokenExpiresAt?: number;
+  /** Step 14 outcome. */
+  templatesSynced?: boolean;
 }) {
   let persisted: Record<string, any> = {};
   const prisma = {
@@ -62,7 +69,9 @@ function harness(options: {
   };
   let phoneReads = 0;
   const metaGraph = {
-    debugToken: jest.fn(async () => ({ isValid: true, type: 'USER', scopes: [] })),
+    debugToken: jest.fn(async () => ({
+      isValid: true, type: 'SYSTEM_USER', userId: 'bisu-client', expiresAt: options.tokenExpiresAt ?? 0, scopes: [],
+    })),
     getWabaDirectly: jest.fn(async () => ({ id: wabaId, name: 'WABA', businessId: 'business-1' })),
     getBusinessAccountsForToken: jest.fn(async () => []),
     getPhoneNumbersForWaba: jest.fn(async () => {
@@ -72,7 +81,6 @@ function harness(options: {
       return options.reread;
     }),
     registerPhoneNumber: jest.fn(options.register),
-    generateSystemUserToken: jest.fn(async () => null),
     subscribeAppToWaba: jest.fn(async () => true),
     getBusinessVerificationStatus: jest.fn(async () => 'verified'),
   };
@@ -83,7 +91,8 @@ function harness(options: {
   jest.spyOn(service as any, 'resolveCredentialForCoverage').mockImplementation(
     async (_t: string, _w: string, accessToken: string, expiresInSeconds: number) => ({ accessToken, expiresInSeconds, minted: true }),
   );
-  jest.spyOn(service as any, 'syncTemplatesInBackground').mockImplementation(() => undefined);
+  jest.spyOn(service as any, 'syncTemplatesForSignup').mockResolvedValue(options.templatesSynced ?? true);
+  const starter = jest.spyOn(service as any, 'requestStarterTemplates').mockResolvedValue(undefined);
   jest.spyOn(service as any, 'assertChannelAccountQuotaViaApi').mockResolvedValue(undefined);
   jest.spyOn(service as any, 'notifyAgentQualityChannelUpdated').mockResolvedValue(undefined);
   const warn = jest.spyOn((service as any).logger, 'warn').mockImplementation(() => undefined);
@@ -91,7 +100,10 @@ function harness(options: {
 
   const run = async () => (service as any).continueOnboardingFromDiscovery(
     onboardingId, tenantId, 'user-1', 'long-lived-token', 5184000,
-    { businessId: 'business-1', phoneNumberId: phone.id, wabaId, mode: OnboardingMode.NEW },
+    {
+      businessId: 'business-1', phoneNumberId: phone.id, wabaId, mode: options.mode ?? OnboardingMode.NEW,
+      ...(options.twoStepPin === null ? {} : { twoStepPin: options.twoStepPin ?? '482913' }),
+    },
   );
   const completion = () => prisma.whatsappOnboarding.update.mock.calls
     .map(([args]: any[]) => args.data)
@@ -99,7 +111,7 @@ function harness(options: {
   const auditOf = () => (audit.log.mock.calls as any[])
     .map(([entry]) => entry)
     .find((entry: any) => entry.action === 'onboarding_completed');
-  return { service, metaGraph, run, completion, auditOf, warn };
+  return { service, metaGraph, prisma, audit, run, completion, auditOf, warn, starter };
 }
 
 describe('Embedded Signup step 8: phone registration', () => {
@@ -181,6 +193,73 @@ describe('Embedded Signup step 8: phone registration', () => {
     const answer = await h.run();
 
     expect(answer.warnings).toEqual(['phone_registration_deferred', 'webhook_subscription_failed']);
+  });
+});
+
+describe('Embedded Signup step 8: the two-step PIN and coexistence', () => {
+  it('registers with the PIN the owner typed, and never writes it anywhere', async () => {
+    const h = harness({ register: async () => true, twoStepPin: '482913' });
+
+    await h.run();
+
+    expect(h.metaGraph.registerPhoneNumber).toHaveBeenCalledWith('phone-1', 'long-lived-token', '482913');
+    // Not on the onboarding row, not in the audit, not in a log line.
+    expect(JSON.stringify(h.prisma.whatsappOnboarding.update.mock.calls)).not.toContain('482913');
+    expect(JSON.stringify(h.audit.log.mock.calls)).not.toContain('482913');
+    expect(JSON.stringify(h.warn.mock.calls)).not.toContain('482913');
+  });
+
+  it('without a PIN it does not invent one: how Meta reads the number decides', async () => {
+    const connected = harness({ register: async () => true, twoStepPin: null, reread: [{ id: 'phone-1', status: 'CONNECTED' }] });
+    const ok = await connected.run();
+    expect(connected.metaGraph.registerPhoneNumber).not.toHaveBeenCalled();
+    expect(ok.warnings).toEqual([]);
+    expect(connected.auditOf().metadata.phoneRegistration.outcome).toBe('already_registered');
+
+    const pending = harness({ register: async () => true, twoStepPin: null, reread: [{ id: 'phone-1', status: 'PENDING' }] });
+    const answer = await pending.run();
+    expect(pending.metaGraph.registerPhoneNumber).not.toHaveBeenCalled();
+    expect(answer.warnings).toEqual(['phone_registration_deferred']);
+  });
+
+  it('coexistence never registers the number and never warns about it', async () => {
+    const h = harness({
+      register: async () => { throw new Error('must not be called'); },
+      mode: OnboardingMode.COEXISTENCE,
+      twoStepPin: '482913',
+      reread: [{ id: 'phone-1', status: 'PENDING' }],
+    });
+
+    const answer = await h.run();
+
+    expect(h.metaGraph.registerPhoneNumber).not.toHaveBeenCalled();
+    expect(answer.warnings).toEqual([]);
+    expect(h.auditOf().metadata.phoneRegistration).toEqual({
+      outcome: 'not_required', phoneStatus: null, graphCode: null, graphSubcode: null,
+    });
+  });
+});
+
+describe('Embedded Signup: what else the signup reports', () => {
+  it('a failed template sync is written as template_sync_failed', async () => {
+    const h = harness({ register: async () => true, templatesSynced: false });
+    const answer = await h.run();
+    expect(answer.status).toBe(OnboardingStatus.COMPLETED_WITH_WARNINGS);
+    expect(answer.warnings).toEqual(['template_sync_failed']);
+  });
+
+  it('a credential that expires is written as credential_not_permanent', async () => {
+    const h = harness({ register: async () => true, tokenExpiresAt: 1790000000 });
+    const answer = await h.run();
+    expect(answer.warnings).toEqual(['credential_not_permanent']);
+  });
+
+  it('a never-expiring credential adds nothing, and the starter templates are requested once', async () => {
+    const h = harness({ register: async () => true });
+    const answer = await h.run();
+    expect(answer.warnings).toEqual([]);
+    expect(h.starter).toHaveBeenCalledTimes(1);
+    expect(h.starter).toHaveBeenCalledWith(tenantId, 'phone-1', onboardingId);
   });
 });
 

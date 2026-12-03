@@ -29,7 +29,7 @@ WhatsApp est le canal principal de Parallly : une fois connecté, votre agent IA
    - **Je ne l'ai pas sous la main maintenant** — c'est noté, et nous vous le rappelons sur l'**Accueil**.
 
    La première réponse est le parcours de coexistence, détaillé dans la section suivante. Avec les deux dernières, aucune fenêtre Meta ne s'ouvre encore : en attendant, votre agent continue de répondre sur le lien de votre agent.
-4. Une fois votre réponse donnée, vous voyez le temps qu'il **vous** faut pour terminer ce parcours et, quand la réponse ouvre un parcours, son résumé : l'essentiel d'abord, avec le détail complet sous **« Voir plus de détails »**. Les avertissements qui comptent — la fenêtre de 24 heures pour autoriser l'historique, le code PIN à deux étapes avant de migrer — restent toujours visibles, jamais cachés là. Cliquez sur **Se connecter avec Facebook** pour ouvrir la fenêtre Meta.
+4. Une fois votre réponse donnée, vous voyez le temps qu'il **vous** faut pour terminer ce parcours et, quand la réponse ouvre un parcours, son résumé : l'essentiel d'abord, avec le détail complet sous **« Voir plus de détails »**. Les avertissements qui comptent — la fenêtre de 24 heures pour autoriser l'historique, le code PIN à deux étapes avant de migrer — restent toujours visibles, jamais cachés là. Si vous connectez un nouveau numéro ou le migrez, saisissez avant le bouton le **code PIN de validation en deux étapes** (6 chiffres) : celui que votre numéro a déjà, ou un nouveau que vous choisissez et conservez, car Meta le demande pour enregistrer le numéro et vous en aurez besoin si vous le migrez un jour. Parallly ne le conserve pas. La coexistence ne le demande pas. Cliquez sur **Se connecter avec Facebook** pour ouvrir la fenêtre Meta.
 5. Pendant que la fenêtre est ouverte, un texte à l'écran vous dit quoi y faire ; si vous êtes bloqué ou changez d'avis, le lien **Annuler et revenir** vous ramène à cet écran sans perdre ce que vous avez déjà répondu.
 6. Connectez-vous avec votre compte Facebook et sélectionnez (ou créez) votre portefeuille Meta Business.
 7. Sélectionnez ou ajoutez votre compte WhatsApp Business et le numéro de téléphone.
@@ -109,7 +109,7 @@ Prérequis : application WhatsApp Business à jour (version 2.24.17 ou supérieu
 
 **Limitations du mode coexistence :**
 
-- Vous devez **ouvrir l'application WhatsApp Business au moins tous les 14 jours** pour maintenir la connexion active.
+- Vous devez **ouvrir l'application WhatsApp Business au moins tous les 14 jours** pour maintenir la connexion active. Sinon, Meta déconnecte le numéro (de même si vous le déconnectez depuis l'application) : nous vous prévenons par e-mail et dans **Canaux → WhatsApp** avec le motif, et pour le récupérer vous ouvrez l'application et reconnectez le numéro.
 - Les appareils liés (WhatsApp Web/Desktop) sont déconnectés à l'activation ; vous pouvez les reconnecter ensuite.
 - Les listes de diffusion de l'application passent en lecture seule.
 - La vitesse d'envoi est un peu plus faible (~20 messages par seconde), largement suffisante pour la grande majorité des entreprises.

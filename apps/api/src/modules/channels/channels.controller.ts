@@ -1,3 +1,4 @@
+import { instagramGraphUrl, metaGraphUrl } from '../../common/utils/meta-graph.util';
 import {
     Controller,
     Get,
@@ -264,7 +265,7 @@ export class ChannelsController {
             } else try {
                 const token = await this.channelToken.getChannelToken(tenantId, 'instagram');
                 const profileRes = await fetch(
-                    `https://graph.instagram.com/v21.0/${normalized.contactId}?fields=name,username,profile_pic&access_token=${token.accessToken}`,
+                    `${instagramGraphUrl()}/${normalized.contactId}?fields=name,username,profile_pic&access_token=${token.accessToken}`,
                 );
                 const profileBody = await profileRes.json() as any;
                 this.logger.log(`[IG Profile] ${normalized.contactId} → status=${profileRes.status} name=${profileBody.name || ''} username=${profileBody.username || ''}`);
@@ -385,7 +386,7 @@ export class ChannelsController {
             } else try {
                 const token = await this.channelToken.getChannelToken(tenantId, 'messenger');
                 const profileRes = await fetch(
-                    `https://graph.facebook.com/v21.0/${normalized.contactId}?fields=name,profile_pic&access_token=${token.accessToken}`,
+                    `${metaGraphUrl()}/${normalized.contactId}?fields=name,profile_pic&access_token=${token.accessToken}`,
                 );
                 const fbProfileBody = await profileRes.json() as any;
                 this.logger.log(`[FB Profile] ${normalized.contactId} → status=${profileRes.status} name=${fbProfileBody.name || ''}`);

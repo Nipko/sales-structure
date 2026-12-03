@@ -83,6 +83,8 @@ Technical inventory for 101 API module declaration files, 163 dashboard pages
 - **Auth:** INTERNAL_API_KEY header
 - **Endpoints:**
   - `POST /internal/inbound-message` — Inject message into processing pipeline
+  - `POST /internal/whatsapp-signup-completed` — Embedded Signup finished: seed the starter templates of that number's WABA (idempotent)
+  - `POST /internal/whatsapp-provider-disconnected` — Meta disconnected a WABA (`account_update` PARTNER_REMOVED…): email the tenant admins
 
 #### 5b. common/services
 - **Purpose:** Shared utilities consumed by multiple modules
@@ -289,7 +291,7 @@ Technical inventory for 101 API module declaration files, 163 dashboard pages
   - `GET /channels/whatsapp/status` — Connection status
   - `GET /channels/whatsapp/config` — WA config
   - `POST /channels/whatsapp/connect/start` — Embedded Signup initiation
-  - `POST /channels/whatsapp/connect/complete` — Complete Embedded Signup
+  - `POST /channels/whatsapp/connect/complete` — Manual connection save (+ starter templates); Embedded Signup does not call it
   - `POST /channels/whatsapp/disconnect` — Disconnect
   - `GET /channels/whatsapp/templates` — List templates
   - `POST /channels/whatsapp/templates/sync` — Sync from Meta

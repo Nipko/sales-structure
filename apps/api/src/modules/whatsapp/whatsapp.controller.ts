@@ -1,3 +1,4 @@
+import { metaGraphVersion } from '../../common/utils/meta-graph.util';
 import { TenantGuard } from '../../common/guards/tenant.guard';
 import {
   Controller,
@@ -317,7 +318,7 @@ export class WhatsappController {
       try {
         // Get the access token + waba_id from the tenant's WhatsApp channel.
         const creds = await this.connectionService.getValidAccessToken(tenant.schemaName);
-        const graphVersion = this.configService.get<string>('META_GRAPH_VERSION', 'v21.0');
+        const graphVersion = metaGraphVersion();
 
         // Tell Meta to remove our app's webhook subscription on this WABA.
         // After this, Meta stops sending webhooks for this account to us.

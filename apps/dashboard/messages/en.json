@@ -4108,6 +4108,24 @@
         "title": "What this option involves",
         "more": "See more details"
       },
+      "twoStepPin": {
+        "label": "Two-step verification PIN (6 digits)",
+        "help": "If your number already has a two-step verification PIN, enter it. If not, choose a new one and keep it: Meta asks for it to register the number, and you will need it if you ever migrate or re-register the number. Parallly does not store it.",
+        "invalid": "The PIN must be exactly 6 digits."
+      },
+      "providerDisconnected": {
+        "title": "Meta disconnected a WhatsApp number",
+        "numberOn": "{number} — since {date}",
+        "action": "Your agent does not receive or answer messages on that number. To get it back, open the WhatsApp Business app on your phone and reconnect the number here.",
+        "reasons": {
+          "PRIMARY_INACTIVITY": "The WhatsApp Business app was not opened on the phone for about 14 days. With coexistence, Meta requires opening it at least once every 14 days.",
+          "ACCOUNT_DISCONNECTED": "Parallly was disconnected from the WhatsApp Business app.",
+          "PARTNER_REMOVED": "Parallly's access to your WhatsApp Business account was removed in Meta.",
+          "PARTNER_APP_UNINSTALLED": "Parallly's permissions on your WhatsApp Business account were revoked in Meta.",
+          "ACCOUNT_DELETED": "The WhatsApp Business account was deleted in Meta.",
+          "generic": "Meta ended the connection on its side."
+        }
+      },
       "warnings": {
         "title": "Connected, with a few things pending",
         "subtitle": "Your number is connected, but Meta left these points open:",
@@ -4115,7 +4133,8 @@
           "business_not_verified": "Your business is not verified with Meta yet. You can reply, but with a daily conversation limit until you complete verification in Meta Business.",
           "webhook_subscription_failed": "We could not confirm the subscription to incoming messages. Send yourself a message: if your agent does not reply, write to us and we'll fix it.",
           "phone_registration_deferred": "Number registration is still pending on Meta's side. Until it's complete no message can go out from it, and it won't resolve by itself: write to support and we'll finish it with you.",
-          "template_sync_failed": "We could not fetch your message templates. You can sync them again from Templates."
+          "template_sync_failed": "We could not fetch your message templates. You can sync them again from Templates.",
+          "credential_not_permanent": "Meta gave us an authorization that expires (not a permanent one). Your agent answers normally, but you will need to reconnect the number before it expires; we will warn you here and in Channels as the date approaches."
         },
         "recordedOn": "Meta reported this when this number was connected, on {date}."
       },

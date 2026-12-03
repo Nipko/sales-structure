@@ -1,3 +1,4 @@
+import { metaGraphUrl } from '../../common/utils/meta-graph.util';
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -413,7 +414,7 @@ export class OffboardingService {
                             const accessToken = this.decryptToken(cred.encryptedValue);
                             // Meta wants access_token as query param, not body
                             const res = await this.fetchWithDeadline(
-                                `https://graph.facebook.com/v21.0/${wabaId}/subscribed_apps?access_token=${accessToken}`,
+                                `${metaGraphUrl()}/${wabaId}/subscribed_apps?access_token=${accessToken}`,
                                 { method: 'DELETE' },
                             ).catch(() => null);
                             if (res?.ok) {
@@ -459,7 +460,7 @@ export class OffboardingService {
                     if (cred?.encryptedValue) {
                         const pageToken = this.decryptToken(cred.encryptedValue);
                         const res = await this.fetchWithDeadline(
-                            `https://graph.facebook.com/v21.0/${account.accountId}/subscribed_apps?access_token=${pageToken}`,
+                            `${metaGraphUrl()}/${account.accountId}/subscribed_apps?access_token=${pageToken}`,
                             { method: 'DELETE' },
                         ).catch(() => null);
                         if (res?.ok) unsubscribed = true;
@@ -1272,13 +1273,13 @@ export class OffboardingService {
                 let url: string;
                 let method: 'DELETE' | 'POST';
                 if (channel.channelType === 'whatsapp') {
-                    url = `https://graph.facebook.com/v21.0/${channel.wabaId}/subscribed_apps?access_token=${credential}`;
+                    url = `${metaGraphUrl()}/${channel.wabaId}/subscribed_apps?access_token=${credential}`;
                     method = 'DELETE';
                 } else if (channel.channelType === 'telegram') {
                     url = `https://api.telegram.org/bot${credential}/deleteWebhook?drop_pending_updates=true`;
                     method = 'POST';
                 } else if (channel.channelType === 'messenger') {
-                    url = `https://graph.facebook.com/v21.0/${channel.accountId}/subscribed_apps?access_token=${credential}`;
+                    url = `${metaGraphUrl()}/${channel.accountId}/subscribed_apps?access_token=${credential}`;
                     method = 'DELETE';
                 } else {
                     url = `https://graph.instagram.com/me/permissions?access_token=${credential}`;

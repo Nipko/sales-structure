@@ -4108,6 +4108,24 @@
         "title": "Ce que cette option implique",
         "more": "Voir plus de détails"
       },
+      "twoStepPin": {
+        "label": "Code PIN de vérification en deux étapes (6 chiffres)",
+        "help": "Si votre numéro a déjà un code PIN de vérification en deux étapes, saisissez-le. Sinon, choisissez-en un nouveau et conservez-le : Meta le demande pour enregistrer le numéro, et vous en aurez besoin si vous migrez ou réenregistrez un jour le numéro. Parallly ne le conserve pas.",
+        "invalid": "Le code PIN doit comporter exactement 6 chiffres."
+      },
+      "providerDisconnected": {
+        "title": "Meta a déconnecté un numéro WhatsApp",
+        "numberOn": "{number} — depuis le {date}",
+        "action": "Votre agent ne reçoit ni ne répond aux messages sur ce numéro. Pour le récupérer, ouvrez l'application WhatsApp Business sur votre téléphone et reconnectez le numéro ici.",
+        "reasons": {
+          "PRIMARY_INACTIVITY": "L'application WhatsApp Business n'a pas été ouverte sur le téléphone pendant environ 14 jours. En coexistence, Meta exige de l'ouvrir au moins une fois tous les 14 jours.",
+          "ACCOUNT_DISCONNECTED": "Parallly a été déconnecté depuis l'application WhatsApp Business.",
+          "PARTNER_REMOVED": "L'accès de Parallly à votre compte WhatsApp Business a été retiré dans Meta.",
+          "PARTNER_APP_UNINSTALLED": "Les autorisations de Parallly sur votre compte WhatsApp Business ont été révoquées dans Meta.",
+          "ACCOUNT_DELETED": "Le compte WhatsApp Business a été supprimé dans Meta.",
+          "generic": "Meta a mis fin à la connexion de son côté."
+        }
+      },
       "warnings": {
         "title": "Connecté, avec quelques points en attente",
         "subtitle": "Votre numéro est connecté, mais Meta a laissé ces points ouverts :",
@@ -4115,7 +4133,8 @@
           "business_not_verified": "Votre entreprise n'est pas encore vérifiée chez Meta. Vous pourrez répondre, mais avec une limite quotidienne de conversations jusqu'à ce que la vérification soit terminée dans Meta Business.",
           "webhook_subscription_failed": "Nous n'avons pas pu confirmer l'abonnement aux messages entrants. Envoyez-vous un message : si votre agent ne répond pas, écrivez-nous et nous réglons cela.",
           "phone_registration_deferred": "L'enregistrement du numéro est encore en attente côté Meta. Tant qu'il n'est pas terminé, aucun message ne peut partir de ce numéro, et cela ne se règle pas tout seul : écrivez au support et nous le terminerons avec vous.",
-          "template_sync_failed": "Nous n'avons pas pu récupérer vos modèles de message. Vous pouvez les synchroniser à nouveau depuis Modèles."
+          "template_sync_failed": "Nous n'avons pas pu récupérer vos modèles de message. Vous pouvez les synchroniser à nouveau depuis Modèles.",
+          "credential_not_permanent": "Meta nous a donné une autorisation qui expire (non permanente). Votre agent répond normalement, mais vous devrez reconnecter le numéro avant son expiration ; nous vous préviendrons ici et dans Canaux à l'approche de la date."
         },
         "recordedOn": "Meta l'a signalé lors de la connexion de ce numéro, le {date}."
       },
